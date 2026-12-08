@@ -1,0 +1,50 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Keil 编译（Build）",
+      "type": "process",
+      "command": "${workspaceFolder}\\..\\..\\UV4\\UV4.exe",
+      "args": [
+        "-b",
+        "${workspaceFolder}\\MDK-ARM\\Guide_BEEP_LED.uvprojx",
+        "-j0",
+        "-o",
+        "${workspaceFolder}\\MDK-ARM\\build.log"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Keil 重新编译（Rebuild）",
+      "type": "process",
+      "command": "${workspaceFolder}\\..\\..\\UV4\\UV4.exe",
+      "args": [
+        "-r",
+        "${workspaceFolder}\\MDK-ARM\\Guide_BEEP_LED.uvprojx",
+        "-j0",
+        "-o",
+        "${workspaceFolder}\\MDK-ARM\\build.log"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "用 Keil 打开工程",
+      "type": "process",
+      "command": "${workspaceFolder}\\..\\..\\UV4\\UV4.exe",
+      "args": [
+        "${workspaceFolder}\\MDK-ARM\\Guide_BEEP_LED.uvprojx"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "查看编译日志",
+      "type": "shell",
+      "command": "Get-Content -LiteralPath '${workspaceFolder}\\MDK-ARM\\build.log' -Encoding Default",
+      "problemMatcher": []
+    }
+  ]
+}

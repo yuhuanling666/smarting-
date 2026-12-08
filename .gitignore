@@ -1,0 +1,24 @@
+# ---------------- Keil 编译产物（可再生成，不入库） ----------------
+MDK-ARM/Objects/
+MDK-ARM/Listings/
+MDK-ARM/DebugConfig/
+MDK-ARM/*.log
+*.uvguix.*
+*.uvgui.*
+*.uvoptx
+*.axf
+*.lnp
+*.sct
+*.dep
+*.crf
+*.o
+*.d
+*.htm
+
+# ---------------- 打包文件 ----------------
+*.zip
+
+# ---------------- 系统 / 编辑器 ----------------
+Thumbs.db
+Desktop.ini
+.DS_Store

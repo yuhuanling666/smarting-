@@ -1,0 +1,23 @@
+{
+  "files.encoding": "utf8",
+  "files.associations": {
+    "*.s": "arm",
+    "*.S": "arm",
+    "*.uvprojx": "xml",
+    "*.uvoptx": "xml",
+    "*.sct": "arm"
+  },
+  "files.exclude": {
+    "**/Objects": true,
+    "**/Listings": true,
+    "**/DebugConfig": true
+  },
+  "search.exclude": {
+    "**/Objects": true,
+    "**/Listings": true,
+    "Demo_Code": true
+  },
+  "C_Cpp.default.defines": [
+    "STM32F103xE"
+  ]
+}
