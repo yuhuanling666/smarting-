@@ -1,9 +1,0 @@
-# 仓库只保留代码文件：User/likai.c、Startup/startup_stm32f103.s
-# 以及今天之前就有的 likai.txt、text.txt（保留不动）
-# 今天新增的文档/HEX/Keil 工程/VS Code 配置只留在本地，不入库
-/README.md
-/.vscode/
-/.gitattributes
-/Doc/
-/Firmware/
-/MDK-ARM/
