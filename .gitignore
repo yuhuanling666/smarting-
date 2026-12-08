@@ -1,24 +1,10 @@
-# ---------------- Keil 编译产物（可再生成，不入库） ----------------
-MDK-ARM/Objects/
-MDK-ARM/Listings/
-MDK-ARM/DebugConfig/
-MDK-ARM/*.log
-*.uvguix.*
-*.uvgui.*
-*.uvoptx
-*.axf
-*.lnp
-*.sct
-*.dep
-*.crf
-*.o
-*.d
-*.htm
-
-# ---------------- 打包文件 ----------------
-*.zip
-
-# ---------------- 系统 / 编辑器 ----------------
-Thumbs.db
-Desktop.ini
-.DS_Store
+# 仓库只保留代码文件：User/likai.c、Startup/startup_stm32f103.s
+# 其余工程文件（文档、HEX、Keil 工程、VS Code 配置、旧文件）只留在本地，不入库
+/README.md
+/.vscode/
+/.gitattributes
+/Doc/
+/Firmware/
+/MDK-ARM/
+/likai.txt
+/text.txt
