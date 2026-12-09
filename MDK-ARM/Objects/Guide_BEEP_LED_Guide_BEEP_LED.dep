@@ -1,0 +1,4 @@
+Dependencies for Project 'Guide_BEEP_LED', Target 'Guide_BEEP_LED': (DO NOT MODIFY !)
+F (.\..\Startup\startup_stm32f103.s)(0x6B1761F8)(--cpu Cortex-M3 -g --apcs=interwork --pd "__MICROLIB SETA 1"-I E:\we\gongcheng\fengming\MDK-ARM\RTE-I E:\we\Keil\STM32F1xx_DFP\2.4.1\Device\Include-I E:\we\ARM\CMSIS\Include--pd "__UVISION_VERSION SETA 515" --pd "STM32F10X_HD SETA 1"--list .\listings\startup_stm32f103.lst --xref -o .\objects\startup_stm32f103.o --depend .\objects\startup_stm32f103.d)
+F (..\User\3duan3chang.c)(0x6B18A3FE)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections-I E:\we\gongcheng\fengming\MDK-ARM\RTE-I E:\we\Keil\STM32F1xx_DFP\2.4.1\Device\Include-I E:\we\ARM\CMSIS\Include-D__UVISION_VERSION="515" -DSTM32F10X_HD -DSTM32F103xE-o .\objects\3duan3chang.o --omf_browse .\objects\3duan3chang.crf --depend .\objects\3duan3chang.d)
+I (E:\we\ARM\ARMCC\include\stdint.h)(0x54C245B8)

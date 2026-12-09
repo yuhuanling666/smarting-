@@ -1,0 +1,16 @@
+{
+  "configurations": [
+    {
+      "name": "STM32F103VE (ARMCC)",
+      "includePath": [
+        "${workspaceFolder}/**"
+      ],
+      "defines": [
+        "STM32F103xE"
+      ],
+      "cStandard": "c99",
+      "intelliSenseMode": "gcc-arm"
+    }
+  ],
+  "version": 4
+}
