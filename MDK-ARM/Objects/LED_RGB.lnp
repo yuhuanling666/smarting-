@@ -1,6 +1,6 @@
 --cpu Cortex-M3
 ".\objects\startup_stm32f103.o"
-".\objects\main.o"
+".\objects\main_led.o"
 --library_type=microlib --strict --scatter ".\Objects\LED_RGB.sct"
 --summary_stderr --info summarysizes --map --xref --callgraph --symbols
 --info sizes --info totals --info unused --info veneers

@@ -1,156 +1,192 @@
-# 指南者 RGB LED 三原色 + 两两混色
 
-**工程位置：** `E:\we\gongcheng\LED`  
-**芯片：** STM32F103VET6（野火“指南者”开发板）  
-**已编译文件：** `Firmware\LED_RGB.hex`（与 `MDK-ARM\Objects\LED_RGB.hex` 相同）
+蜂鸣器和红色 LED 同步做 **“短—短—长”** 提示，整组重复 **3 次**：
+
+- **上电（复位）后自动演示一遍**；
+- 之后进入待机，**每按一次 K1（PA0）就再播放一遍**“两短一长 × 3”。
+
+> 已在本机 Keil（ARMCC V5.05）实测编译通过：`0 Error(s), 0 Warning(s)`，
+> Code=892 B / RO-data=336 B / RW-data=4 B / ZI-data=1028 B，并生成 `.hex`。
 
 ---
 
 ## 1. 运行效果
 
-上电即开始循环，不需要按键：
+| 阶段 | 声响 / 灯光 | 时长 |
+|------|-------------|------|
+| 第 1 短 | 响 + 亮 | 200 ms |
+| 间隔 | 停 + 灭 | 200 ms |
+| 第 2 短 | 响 + 亮 | 200 ms |
+| 间隔 | 停 + 灭 | 200 ms |
+| 1 长 | 响 + 亮 | 700 ms |
+| 组间停顿 | 停 + 灭 | 1200 ms |
 
-| 顺序 | 点亮 | 颜色 | 时间 |
-|:---:|------|------|------|
-| 1 | PB5 | 红 | 1.0 s |
-| 2 | PB0 | 绿 | 1.0 s |
-| 3 | PB1 | 蓝 | 1.0 s |
-| 4 | PB5 + PB0 | 黄（红 + 绿） | 1.2 s |
-| 5 | PB0 + PB1 | 青（绿 + 蓝） | 1.2 s |
-| 6 | PB1 + PB5 | 紫（蓝 + 红） | 1.2 s |
-| 7 | PB5 + PB0 + PB1 | 白（三色全亮） | 1.5 s |
+上面为一组，**连续 3 组**，总时长约 8.1 秒。
 
-- 颜色之间**直接切换**，不插入熄灭间隔；
-- 白色保持 **1.5 s** 后直接回到红色，开始下一轮；
-- 最后这三种颜色一起亮就是白色，不再有全灭停顿。
+> 上电后先静默 300 ms，方便听清第一声。播放过程中按 K1 不响应，等这一遍播完再按。
+> 只想要“按键才响”，把 `AUTO_DEMO_ON_BOOT` 改成 `0`。
 
 ---
 
-## 2. 引脚依据（原理图第 2 页 LED 部分）
+## 2. 引脚依据（来自 `野火_指南者原理图_2020-05-06.pdf`）
 
-![LED 电路](Doc/LED电路.png)
+| 功能 | 网络名 | MCU 引脚 | 有效电平 | 原理图依据 |
+|------|--------|----------|----------|------------|
+| 蜂鸣器 | `BEEP` | **PA8** | **高电平响** | 3V3 → 有源蜂鸣器 BEEP1 → NPN 三极管 Q4 集电极，PA8 经 1K 电阻驱动基极，发射极接地 |
+| 按键 K1 | `KEY1` | **PA0** | **按下为高** | PA0 —R7(1K)— 节点；节点经 R4(4.7K) 下拉到 GND、经 C6(0.1µF) 到 3V3；按下 K1 把节点接到 3V3，所以**空闲为低、按下为高** |
+| 红色 LED | `LED_R` | **PB5** | **低电平亮** | RGB 灯共阳极接 3V3，PB5 经 R26(470R) 接红灯阴极 |
+| 绿色 LED | `LED_G` | PB0 | 低电平亮 | 经 R24(330R) |
+| 蓝色 LED | `LED_B` | PB1 | 低电平亮 | 经 R44(100R) |
 
-| 功能 | 网络名 | MCU 引脚 | 限流电阻 | 有效电平 |
-|------|--------|----------|----------|----------|
-| 红色 | `LED_R` | **PB5** | R26 = 470 Ω | **低电平点亮** |
-| 绿色 | `LED_G` | **PB0** | R24 = 330 Ω | **低电平点亮** |
-| 蓝色 | `LED_B` | **PB1** | R44 = 100 Ω | **低电平点亮** |
-
-RGB 灯为**共阳极**，公共端接 3V3，所以：
-
-- 引脚输出 **0** → LED 亮；
-- 引脚输出 **1** → LED 灭。
-
-程序里 `led_set()` 一次写 `GPIOB->BSRR`，同时更新三路，不会出现中间状态。
+芯片型号：**STM32F103VET6**（512 KB Flash / 64 KB RAM，LQFP100）。
 
 ---
 
-## 3. 目录说明
+## 3. 目录结构
 
-```text
-E:\we\gongcheng\LED\
+```
+gongcheng\                          （工程文件都直接放在这里）
 ├── MDK-ARM\
-│   ├── LED_RGB.uvprojx          Keil 工程（ARM Compiler 5 / AC5）
-│   ├── Objects\LED_RGB.hex      编译生成的 HEX
-│   ├── Listings\                编译列表
-│   └── DebugConfig\             调试配置
-├── User\
-│   └── main.c                   全部业务代码
+│   └── Guide_BEEP_LED.uvprojx       Keil 工程（ARM Compiler 5 / AC5）
 ├── Startup\
-│   └── startup_stm32f103.s      STM32F103 高密度启动文件
+│   └── startup_stm32f103.s          启动文件：76 项向量表（16 内核异常 + 60 中断）
+├── User\
+│   └── likai.c                       全部业务代码
 ├── Firmware\
-│   └── LED_RGB.hex              复制出来、方便烧录的 HEX
+│   └── Guide_BEEP_LED.hex           已编译好的 HEX，可直接用 mcuisp 串口烧录
 ├── Doc\
-│   └── LED电路.png              从原理图截取的 LED 部分
-└── README.md                    本说明
+│   └── 野火_指南者原理图_2020-05-06.pdf
+├── Demo_Code\                       你原来的工程（与本工程无关，未改动）
+├── .vscode\                         VS Code 配置（编译任务、C/C++ 提示、编码）
+└── README.md
 ```
 
-工程**不依赖 ST 标准外设库和 CMSIS 头文件**，只包含 `main.c` 和一个启动文件，直接操作寄存器。
+整个工程**不依赖 ST 标准库、也不依赖 CMSIS 头文件**，只操作寄存器，
+所以不需要额外拷贝 `stm32f10x.h`、`system_stm32f10x.c`、`core_cm3.h` 等文件。
 
 ---
 
-## 4. Keil 编译结果
+## 4. 在 Keil 里编译
 
-已在本机 `E:\we\UV4\UV4.exe`（ARMCC V5.05 update 2）实际编译通过：
+1. 打开 Keil，`Project → Open Project`，选择 **MDK-ARM** 目录下的 `Guide_BEEP_LED.uvprojx`；
+2. `Project → Rebuild all target files`（快捷键 F7），应显示 `0 Error(s), 0 Warning(s)`；
+3. 如果提示找不到器件 / 器件包：
+   打开 `Pack Installer`，安装 **Keil.STM32F1xx_DFP**（STM32F1 系列器件包）后重新打开工程。
 
-```text
-Rebuild target 'LED_RGB'
-assembling startup_stm32f103.s...
-compiling main.c...
-linking...
-Program Size: Code=596 RO-data=336 RW-data=4 ZI-data=1028
-FromELF: creating hex file...
-".\Objects\LED_RGB.axf" - 0 Error(s), 0 Warning(s).
-```
+> 本机 Keil 是 ARM Compiler 5（AC5），工程按 AC5 配置，直接编译即可。
+> 如果你的 Keil 是 5.37 及以上（只带 AC6），打开后在 `Options for Target → Target → ARM Compiler`
+> 里把编译器改成 **Arm Compiler 6** 再编译，代码不用改。
 
-### 自己重新编译
+### 如果工程文件打不开（极少数情况）
 
-1. 双击打开 `MDK-ARM\LED_RGB.uvprojx`；
-2. 按 **F7**（Project → Rebuild all target files）；
-3. 看到 `0 Error(s), 0 Warning(s)` 即可；
-4. 新的 HEX 在 `MDK-ARM\Objects\LED_RGB.hex`。
+工程文件是文本格式的 `.uvprojx`，正常情况下 Keil 5 都能直接打开。万一你的 Keil 版本较特殊、提示工程格式错误，可以 1 分钟手动建一个，效果完全一样：
 
-> 如果提示找不到器件，安装 Keil 器件包 **Keil.STM32F1xx_DFP**（本机已安装 2.4.1）。
-> 如果 Keil 是 5.37 以上、只带 AC6，在 `Options for Target → Target → ARM Compiler` 改成 **Arm Compiler 6** 再编译，代码不用改。
-
----
-
-## 5. 用 mcuisp 烧录
-
-> **先说明：mcuisp 是串口 ISP 下载工具，不是编译器。**
-> 它只负责把 Keil 编译出来的 `.hex` 写进 STM32；编译这一步已经用 Keil 完成。
-
-1. 用 USB 线接开发板的 **USB 转串口** 口（板载 CH340，不是 USB-Device 口）；
-2. 打开桌面上的 `mcuisp.exe`；
-3. Port 选择 CH340 对应的 COM 口，Baud 选 **115200**；
-4. 勾选 **DTR 低电平复位，RTS 高电平进 BootLoader**；
-5. 文件选择（mcuisp 当前已指向第一项，两项内容完全相同）：
-   ```
-   E:\we\gongcheng\LED\MDK-ARM\Objects\LED_RGB.hex
-   E:\we\gongcheng\LED\Firmware\LED_RGB.hex
-   ```
-6. 点 **开始编程**，几秒后提示成功，程序自动运行。
-
-当前电脑**没有检测到串口**，所以要先插好板子的 USB 转串口线，mcuisp 里才会出现 COM 口。桌面上的 `mcuispConfig.ini` 已指向本工程的 HEX，但**串口号需要按实际选择**。
+1. `Project → New uVision Project`，保存到 `MDK-ARM` 目录，器件选 **STMicroelectronics → STM32F103VE**；
+2. 弹出 “Manage Run-Time Environment” 时直接点 `Cancel`（本工程不需要 RTE 组件）；
+3. 在左侧 `Target 1` 上右键 `Manage Project Items`，新建两个组 `Startup`、`User`，
+   分别添加 `..\Startup\startup_stm32f103.s` 和 `..\User\likai.c`；
+4. `Options for Target → Target`：勾选 `Use MicroLIB`；`Output` 页勾选 `Create HEX File`；
+5. `Options for Target → C/C++`：勾选 `C99 Mode`；
+6. `Rebuild`（F7）即可。
 
 ---
 
-## 6. 想改效果，只改 `main.c` 开头这几行
+## 5. 用 VS Code 打开（可选）
+
+这个文件夹已经带好了 .vscode 配置，可以直接用 VS Code 打开：
+
+1. VS Code → 文件 → 打开文件夹，选择 E:\we\gongcheng\fengming（或在资源管理器里右键该文件夹 → **通过 Code 打开**）；
+2. 首次打开会提示安装推荐插件（C/C++、ARM 汇编语法），点安装即可；
+3. 打开 User\likai.c 就有语法高亮、跳转和静态检查，Startup\startup_stm32f103.s 会按 ARM 汇编高亮；
+4. 想编译：按 Ctrl+Shift+B，运行 **Keil 编译（Build）** 任务——它实际调用本机的 E:\we\UV4\UV4.exe 批处理编译，日志在 MDK-ARM\build.log，也可以运行 **查看编译日志** 任务直接看结果。
+
+> VS Code 只负责编辑和调用编译；下载仍用 mcuisp（COM3 + 115200 + Firmware\Guide_BEEP_LED.hex）。
+
+## 6. 下载到开发板
+
+1. `Options for Target → Debug`：选择你的仿真器（野火 DAP 选 **CMSIS-DAP Debugger**，J-Link 选 **J-LINK / J-TRACE Cortex**）。
+2. `Options for Target → Utilities → Settings`：确认 `Flash Download` 中已添加 **STM32F10x High-density Flash** 算法，并勾选 `Reset and Run`。
+3. 点 `LOAD`（快捷键 F8）下载，下载完自动复位运行。
+
+没有仿真器时，也可以用板载 CH340 串口下载（本机已实测成功）：
+
+1. 用 USB 线接板子的 **USB转串口** 口，设备管理器里会出现 `USB-SERIAL CH340 (COM3)`；
+2. 打开野火的 `mcuisp`，Port 选 **COM3**、Baud 选 **115200**、勾选 `DTR低电平复位，RTS高电平进BootLoader`；
+3. 选 `Firmware\Guide_BEEP_LED.hex`，点“开始编程”，几秒后提示成功，程序自动运行。
+
+> 这块板子的 CH340 DTR/RTS 已经接到 BOOT0/NRST，所以点击下载会自动复位进 BootLoader，不需要手动拨 BOOT0 跳帽。
+
+---
+
+## 7. 想改效果，只改 `likai.c` 开头这几行
 
 ```c
-#define SINGLE_ON_MS      1000U   /* 单色点亮时间 */
-#define MIX_ON_MS         1200U   /* 两两混色时间 */
-#define WHITE_ON_MS       1500U   /* 最后的白色时间 */
+#define LED_R_PIN        5U      /* PB5：红色 LED，低电平点亮 */
+#define BEEP_PIN         8U      /* PA8：蜂鸣器，高电平响     */
+#define KEY_PIN          0U      /* PA0：K1 按键，按下为高    */
+#define BEEP_ENABLE      1       /* 1=声光同步；0=只闪灯、不出声 */
+#define AUTO_DEMO_ON_BOOT 1      /* 1=上电先自动响一遍；0=只等 K1 */
+
+#define SHORT_ON_MS      200U    /* 短响时长 */
+#define SHORT_OFF_MS     200U    /* 短响间隔 */
+#define LONG_ON_MS       700U    /* 长响时长 */
+#define GROUP_OFF_MS     1200U   /* 两组之间停顿 */
+#define REPEAT_COUNT     3U      /* 重复次数 */
 ```
 
-- 想快一点：三个值一起减小，例如 `500 / 600 / 800`；
-- 想上电先全灭停一下：在 `main()` 的 `for (;;)` 前加
-  ```c
-  led_set(0UL);
-  delay_ms(1000U);
-  ```
-- 想改白色持续时间，只改 `WHITE_ON_MS`；
-- 想去掉白色，把 `show_color(LED_ALL, WHITE_ON_MS);` 这一行删掉即可。
+- **只想要灯闪、不要声音**：`BEEP_ENABLE` 改成 `0`。
+- **想换颜色**：把 `LED_R_PIN` 改成 `0`（绿）或 `1`（蓝）。
+- **不想上电自动响、只按键触发**：`AUTO_DEMO_ON_BOOT` 改成 `0`。
 
 ---
 
-## 7. 常见问题
+## 8. 没有现象时怎么排查
 
-| 现象 | 排查 |
-|------|------|
-| 三个灯都不亮 | 是否烧的是本工程；按一下复位键；确认板子是“指南者”且 RGB 灯跳帽正常 |
-| 颜色顺序不对 | 本工程按原理图 PB5=红、PB0=绿、PB1=蓝；确认没有烧成 `fengming` 工程的旧 HEX |
-| 某个颜色不亮 | 对应限流电阻/灯珠支路；PB0、PB1、PB5 是否被其他程序复用 |
-| mcuisp 找不到 COM | 先插板子的 USB 转串口口，装 CH340 驱动；设备管理器确认端口号 |
-| mcuisp 下载失败 | 检查 DTR/RTS 选项、Baud 115200、BOOT0 跳帽默认即可（板载一键下载电路） |
-| Keil 编译报启动文件找不到 | 确认 `Startup\startup_stm32f103.s` 存在，工程里路径是 `..\Startup\startup_stm32f103.s` |
+| 现象 | 排查方向 |
+|------|----------|
+| 按 K1 完全没反应，灯也不闪 | 程序没跑起来：下载后按一下板上复位键，或勾选 `Reset and Run`；确认烧的是本工程、不是 `Demo_Code` 那个 |
+| 上电响过，之后按 K1 没反应 | 旧版把 K1 当成「内部上拉、按下为低」，实际电路是「4.7K 下拉、按下接 3V3」，所以永远读不到变化；本版改成下拉输入 + 判高，重新编译下载即可 |
+| 灯不亮、也没声音 | 程序是否真的下载成功（`Reset and Run`、按一下复位键）；工程是否选错编译器版本 |
+| 有声音但灯不亮 | 确认 `LED_R_PIN` 是 5；板子确实是“指南者”；LED 为低电平点亮，PB5 输出 0 才亮 |
+| 灯闪但没声音 | `BEEP_ENABLE` 是否为 1；蜂鸣器是有源的，PA8 高电平才响；确认 J20–J21 蜂鸣器跳帽没被拔掉 |
+| 按 K1 没反应 | 原理图上 K1 接 PA0，按下为**高电平**（4.7K 下拉、按键接 3V3）；确认按的是丝印 `K1`，且程序用的是下拉输入、按下判高 |
+| 编译报 `armasm` 找不到 | Keil 安装不完整，重装 MDK 或在 `Project → Manage → Project Items` 里确认启动文件用的是 ARM 汇编器 |
+| 提示器件包缺失 | Pack Installer 安装 `Keil.STM32F1xx_DFP` |
 
 ---
 
-## 8. 代码要点
+## 9. 代码要点（方便对照学习）
 
-- **时钟**：HSE 8 MHz 经 PLL ×9 得到 72 MHz；晶振异常时自动退回 HSI 8 MHz，不会卡死。
-- **延时**：SysTick 轮询 `COUNTFLAG` 做 1 ms 基准，不占用中断，也不依赖标准库。
-- **LED**：共阳极低电平点亮，`led_set()` 用一次 `BSRR` 写入完成“亮的拉低、灭的拉高”；颜色直接切换，没有全灭间隔。
-- **白色**：PB5、PB0、PB1 同时输出低电平，三个灯一起亮，持续 1.5 s。
-- **启动文件**：标准 STM32F103 高密度向量表，`SystemInit()` 在 `main.c` 中提供空实现，真正时钟配置在 `clock_init()`。
+- **时钟**：HSE 8 MHz 经 PLL ×9 得到 72 MHz；若晶振未起振会自动退回内部 HSI 8 MHz，程序不会“卡死”。
+- **延时**：SysTick 轮询 `COUNTFLAG` 做 1 ms 基准，不占用中断，延时精度与主频无关。
+- **LED**：`GPIOB->BRR` 置低点亮，`GPIOB->BSRR` 置高熄灭。
+- **蜂鸣器**：`GPIOA->BSRR` 置高响，`GPIOA->BRR` 置低停。
+- **按键**：PA0 配成下拉输入（外部 4.7K 下拉），读到 **1** 再延时 20 ms 复核，确认按下后才播放，并等松手，避免连发。
+- **启动文件**：自带 `__Vectors` 向量表并放在 Flash 起始地址（Keil 自动生成的分散加载文件会把 `RESET` 段放在最前面）。
+
+## 10. 用 Git 管理 / 推到 GitHub
+
+这个目录已经是一个 Git 仓库（已完成首次提交）。Demo_Code/ 是你原来的独立仓库，已在 .gitignore 里排除，不会混进来；Objects/、Listings/、*.uvguix 等编译产物和 .zip 也不会入库。
+
+常用命令（在 E:\we\gongcheng\fengming 下打开终端）：
+
+`ash
+git status              # 看改了什么
+git add -A              # 全部加入暂存区
+git commit -m "说明"    # 提交
+git push                # 推到 GitHub（配好远程之后）
+`
+
+第一次推送到 GitHub：
+
+1. 在 GitHub 网页新建一个**空仓库**（不要勾选 Add README / .gitignore / license）；
+2. 在本目录执行：
+
+`ash
+git remote add origin https://github.com/<你的用户名>/<仓库名>.git
+git branch -M main
+git push -u origin main
+`
+
+3. 弹出登录窗口时按提示授权，Windows 凭据管理器会记住，之后直接 git push 即可。
+
+> 也可以在 VS Code 左侧「源代码管理」面板里点提交 / 同步，效果一样。

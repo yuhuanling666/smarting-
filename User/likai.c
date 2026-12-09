@@ -13,6 +13,11 @@
 
 #include <stdint.h>
 
+/* 启动文件（ST 标准 startup）会调用 SystemInit()，这里给空实现；真正的 72MHz 时钟配置在 main() 里的 clock_init() 完成 */
+ void SystemInit(void)
+{
+}
+
 /* ============================ 用户可调参数 ============================ */
 
 #define LED_R_PIN        5U      /* PB5：红色 LED，低电平点亮                       */

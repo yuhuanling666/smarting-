@@ -1,0 +1,476 @@
+/**
+  ******************************************************************************
+  * @file    main_led.c
+  * @brief   野火 STM32F103 指南者：RGB 三原色/混色演示 + K1/K2 控制
+  *
+  * 硬件依据（野火_指南者原理图_2020-05-06.pdf）：
+  *   - RGB 灯共阳极接 3V3，低电平点亮
+  *       LED_R = PB5（R26 = 470R）
+  *       LED_G = PB0（R24 = 330R）
+  *       LED_B = PB1（R44 = 100R）
+  *   - 蜂鸣器 BEEP = PA8，NPN 三极管驱动，高电平响
+  *   - K1（KEY1）= PA0，外部 4.7K 下拉，按下为高电平
+  *   - K2（KEY2）= PC13，外部 4.7K 下拉，按下为高电平
+  *
+  * 功能：
+  *   1. 上电后 RGB 自动循环：
+  *      红 -> 绿 -> 蓝 -> 黄(红+绿) -> 青(绿+蓝) -> 紫(蓝+红) -> 白(三色全亮)
+  *      颜色之间无熄灭间隔，白色 1.5s 后直接回到红色。
+  *   2. K1 控制 RGB 演示的亮/灭：
+  *      按一下全灭（暂停演示），再按一下恢复当前颜色。
+  *   3. K2 控制蜂鸣器：
+  *      按一下持续响，再按一下停止。
+  *
+  * 说明：
+  *   - 本程序直接操作寄存器，不依赖 ST 标准外设库/CMSIS。
+  *   - 启动文件会调用 SystemInit()，这里提供空实现；真正的 72MHz 时钟
+  *     配置在 main() 里由 clock_init() 完成。
+  *   - 延时按 10ms 分片，每片扫描一次按键，因此按键在颜色演示过程中也能
+  *     及时响应，不会被 1~1.5s 的延时卡住。
+  ******************************************************************************
+  */
+
+#include <stdint.h>
+
+/* ============================== 可调参数 ============================== */
+
+#define SINGLE_ON_MS        1000U   /* 单色（红/绿/蓝）点亮时间，单位 ms       */
+#define MIX_ON_MS           1200U   /* 两两混色点亮时间，单位 ms               */
+#define WHITE_ON_MS         1500U   /* 一轮最后的白色（三色全亮）时间，单位 ms */
+
+#define KEY_SCAN_MS           10U   /* 延时期间每 10ms 扫描一次按键             */
+#define KEY_DEBOUNCE_TICKS     2U   /* 连续 2 次扫描（约 20ms）确认状态稳定     */
+
+/* ============================== 引脚定义 ============================== */
+
+#define LED_R_PIN             5U    /* PB5，红色，低电平点亮                   */
+#define LED_G_PIN             0U    /* PB0，绿色，低电平点亮                   */
+#define LED_B_PIN             1U    /* PB1，蓝色，低电平点亮                   */
+
+#define BEEP_PIN              8U    /* PA8，蜂鸣器，高电平响                   */
+#define KEY1_PIN              0U    /* PA0，K1，按下为高电平                   */
+#define KEY2_PIN             13U    /* PC13，K2，按下为高电平                  */
+
+#define LED_R                 (1UL << LED_R_PIN)
+#define LED_G                 (1UL << LED_G_PIN)
+#define LED_B                 (1UL << LED_B_PIN)
+#define LED_ALL               (LED_R | LED_G | LED_B)
+
+#define BEEP_MASK             (1UL << BEEP_PIN)
+#define KEY1_MASK             (1UL << KEY1_PIN)
+#define KEY2_MASK             (1UL << KEY2_PIN)
+
+/* ============================ 寄存器定义 ============================== */
+
+#define PERIPH_BASE           0x40000000UL
+#define APB2PERIPH_BASE       (PERIPH_BASE + 0x10000UL)
+#define AHBPERIPH_BASE        (PERIPH_BASE + 0x20000UL)
+
+#define GPIOA_BASE            (APB2PERIPH_BASE + 0x0800UL)
+#define GPIOB_BASE            (APB2PERIPH_BASE + 0x0C00UL)
+#define GPIOC_BASE            (APB2PERIPH_BASE + 0x1000UL)
+#define RCC_BASE              (AHBPERIPH_BASE + 0x1000UL)
+#define FLASH_R_BASE          (AHBPERIPH_BASE + 0x2000UL)
+#define SYSTICK_BASE          0xE000E010UL
+
+typedef struct {
+    volatile uint32_t CRL;
+    volatile uint32_t CRH;
+    volatile uint32_t IDR;
+    volatile uint32_t ODR;
+    volatile uint32_t BSRR;
+    volatile uint32_t BRR;
+    volatile uint32_t LCKR;
+} GPIO_TypeDef;
+
+typedef struct {
+    volatile uint32_t CR;
+    volatile uint32_t CFGR;
+    volatile uint32_t CIR;
+    volatile uint32_t APB2RSTR;
+    volatile uint32_t APB1RSTR;
+    volatile uint32_t AHBENR;
+    volatile uint32_t APB2ENR;
+    volatile uint32_t APB1ENR;
+    volatile uint32_t BDCR;
+    volatile uint32_t CSR;
+} RCC_TypeDef;
+
+typedef struct {
+    volatile uint32_t ACR;
+} FLASH_TypeDef;
+
+typedef struct {
+    volatile uint32_t CTRL;
+    volatile uint32_t LOAD;
+    volatile uint32_t VAL;
+    volatile uint32_t CALIB;
+} SysTick_Type;
+
+#define GPIOA                 ((GPIO_TypeDef *)GPIOA_BASE)
+#define GPIOB                 ((GPIO_TypeDef *)GPIOB_BASE)
+#define GPIOC                 ((GPIO_TypeDef *)GPIOC_BASE)
+#define RCC                   ((RCC_TypeDef *)RCC_BASE)
+#define FLASH                 ((FLASH_TypeDef *)FLASH_R_BASE)
+#define SYSTICK               ((SysTick_Type *)SYSTICK_BASE)
+
+/* RCC_CR */
+#define RCC_CR_HSEON          (1UL << 16)
+#define RCC_CR_HSERDY         (1UL << 17)
+#define RCC_CR_PLLON          (1UL << 24)
+#define RCC_CR_PLLRDY         (1UL << 25)
+
+/* RCC_CFGR */
+#define RCC_CFGR_SW               (3UL << 0)
+#define RCC_CFGR_SW_PLL           (2UL << 0)
+#define RCC_CFGR_SWS              (3UL << 2)
+#define RCC_CFGR_SWS_PLL          (2UL << 2)
+#define RCC_CFGR_PPRE1            (7UL << 8)
+#define RCC_CFGR_PPRE1_DIV2       (4UL << 8)
+#define RCC_CFGR_PLLSRC           (1UL << 16)
+#define RCC_CFGR_PLLMULL          (0xFUL << 18)
+#define RCC_CFGR_PLLMULL9         (7UL << 18)
+
+/* RCC_APB2ENR */
+#define RCC_APB2ENR_IOPAEN        (1UL << 2)
+#define RCC_APB2ENR_IOPBEN        (1UL << 3)
+#define RCC_APB2ENR_IOPCEN        (1UL << 4)
+
+/* FLASH_ACR */
+#define FLASH_ACR_PRFTBE          (1UL << 4)
+#define FLASH_ACR_LATENCY_2       (2UL << 0)
+
+/* SysTick */
+#define SYSTICK_CTRL_CLKSOURCE    (1UL << 2)
+#define SYSTICK_CTRL_ENABLE       (1UL << 0)
+#define SYSTICK_CTRL_COUNTFLAG    (1UL << 16)
+
+/* ============================== 全局变量 ============================== */
+
+static uint32_t g_sysclk_hz = 8000000UL;
+
+static uint8_t  g_led_enabled = 1U;   /* 1 = RGB 演示点亮，0 = 全灭暂停        */
+static uint32_t g_led_mask = 0U;      /* 当前阶段应显示的颜色                  */
+static uint8_t  g_buzzer_on = 0U;     /* 1 = 蜂鸣器持续响，0 = 不响            */
+
+static uint8_t  g_key1_prev = 0U;     /* K1 上一次原始电平                     */
+static uint8_t  g_key1_count = 0U;    /* K1 稳定计数                           */
+static uint8_t  g_key2_prev = 0U;     /* K2 上一次原始电平                     */
+static uint8_t  g_key2_count = 0U;    /* K2 稳定计数                           */
+
+/* ============================== 基础功能 ============================== */
+
+/**
+  * @brief  启动文件调用的空实现，真正时钟配置在 clock_init() 中完成
+  */
+void SystemInit(void)
+{
+}
+
+/**
+  * @brief  配置系统时钟：HSE 8MHz 经 PLL 9 倍频到 72MHz
+  * @note   如果外部晶振没有起振，则保持 HSI 8MHz，程序不会卡死
+  */
+static void clock_init(void)
+{
+    uint32_t timeout;
+
+    /* 1. 启动外部 8MHz 晶振并等待稳定 */
+    RCC->CR |= RCC_CR_HSEON;
+    timeout = 0x00050000UL;
+    while (((RCC->CR & RCC_CR_HSERDY) == 0UL) && (timeout != 0UL)) {
+        timeout--;
+    }
+
+    if ((RCC->CR & RCC_CR_HSERDY) == 0UL) {
+        g_sysclk_hz = 8000000UL;
+        return;
+    }
+
+    /* 2. 72MHz 下 Flash 需要 2 个等待周期，并打开预取 */
+    FLASH->ACR = FLASH_ACR_PRFTBE | FLASH_ACR_LATENCY_2;
+
+    /* 3. PLL 时钟源选 HSE，9 倍频：8MHz x 9 = 72MHz */
+    RCC->CFGR &= ~(RCC_CFGR_PLLSRC | RCC_CFGR_PLLMULL | RCC_CFGR_PPRE1);
+    RCC->CFGR |= (RCC_CFGR_PLLSRC | RCC_CFGR_PLLMULL9 | RCC_CFGR_PPRE1_DIV2);
+
+    RCC->CR |= RCC_CR_PLLON;
+    while ((RCC->CR & RCC_CR_PLLRDY) == 0UL) {
+    }
+
+    /* 4. 系统时钟切换到 PLL，并等待切换完成 */
+    RCC->CFGR = (RCC->CFGR & ~RCC_CFGR_SW) | RCC_CFGR_SW_PLL;
+    while ((RCC->CFGR & RCC_CFGR_SWS) != RCC_CFGR_SWS_PLL) {
+    }
+
+    g_sysclk_hz = 72000000UL;
+}
+
+/**
+  * @brief  把一个 GPIO 引脚配置为通用推挽输出（2MHz）
+  * @param  port GPIOA / GPIOB / GPIOC
+  * @param  pin  引脚号 0~15
+  */
+static void gpio_config_output(GPIO_TypeDef *port, uint32_t pin)
+{
+    volatile uint32_t *cr;
+    uint32_t shift;
+
+    cr = (pin < 8UL) ? &port->CRL : &port->CRH;
+    shift = (pin & 0x07UL) * 4UL;
+
+    /* MODE=10（输出 2MHz），CNF=00（通用推挽） */
+    *cr = (*cr & ~(0xFUL << shift)) | (0x2UL << shift);
+}
+
+/**
+  * @brief  把一个 GPIO 引脚配置为下拉输入
+  * @param  port GPIOA / GPIOB / GPIOC
+  * @param  pin  引脚号 0~15
+  * @note   K1/K2 外部已有 4.7K 下拉，这里再用内部下拉兜底；按下为高电平
+  */
+static void gpio_config_input_pulldown(GPIO_TypeDef *port, uint32_t pin)
+{
+    volatile uint32_t *cr;
+    uint32_t shift;
+
+    cr = (pin < 8UL) ? &port->CRL : &port->CRH;
+    shift = (pin & 0x07UL) * 4UL;
+
+    /* MODE=00（输入），CNF=10（上下拉） */
+    *cr = (*cr & ~(0xFUL << shift)) | (0x8UL << shift);
+
+    /* ODR=0 选择下拉 */
+    port->ODR &= ~(1UL << pin);
+}
+
+/* ============================== LED 控制 ============================== */
+
+/**
+  * @brief  初始化 PB0/PB1/PB5 为推挽输出，并让三个灯全灭
+  */
+static void led_init(void)
+{
+    RCC->APB2ENR |= RCC_APB2ENR_IOPBEN;
+
+    /* 先把输出数据寄存器置 1，配置成输出的瞬间不会误亮 */
+    GPIOB->BSRR = LED_ALL;
+
+    gpio_config_output(GPIOB, LED_R_PIN);
+    gpio_config_output(GPIOB, LED_G_PIN);
+    gpio_config_output(GPIOB, LED_B_PIN);
+
+    /* 共阳极：输出高电平 = 灭 */
+    GPIOB->BSRR = LED_ALL;
+    g_led_mask = 0U;
+}
+
+/**
+  * @brief  设置哪些灯亮
+  * @param  on_mask 需要点亮的灯位掩码，例如 LED_R | LED_G
+  * @note   共阳极低电平点亮：BSRR 高 16 位写 1 输出低（亮），
+  *         低 16 位写 1 输出高（灭），一次写入可同时更新三路。
+  */
+static void led_set(uint32_t on_mask)
+{
+    uint32_t on_bits;
+    uint32_t off_bits;
+
+    on_bits  = on_mask & LED_ALL;
+    off_bits = (~on_mask) & LED_ALL;
+
+    GPIOB->BSRR = (on_bits << 16) | off_bits;
+}
+
+/**
+  * @brief  按当前 K1 状态刷新 LED：暂停时全灭，恢复时显示当前颜色
+  */
+static void led_refresh(void)
+{
+    if (g_led_enabled != 0U) {
+        led_set(g_led_mask);
+    } else {
+        led_set(0UL);
+    }
+}
+
+/* ============================= 蜂鸣器控制 ============================= */
+
+/**
+  * @brief  初始化蜂鸣器 PA8 为推挽输出，默认关闭
+  */
+static void buzzer_init(void)
+{
+    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN;
+
+    GPIOA->BRR = BEEP_MASK;
+    gpio_config_output(GPIOA, BEEP_PIN);
+    GPIOA->BRR = BEEP_MASK;
+
+    g_buzzer_on = 0U;
+}
+
+/**
+  * @brief  蜂鸣器开/关
+  * @param  on 1 = 响，0 = 不响
+  */
+static void buzzer_set(uint8_t on)
+{
+    if (on != 0U) {
+        GPIOA->BSRR = BEEP_MASK;   /* PA8 高电平，NPN 导通，蜂鸣器响 */
+    } else {
+        GPIOA->BRR = BEEP_MASK;    /* PA8 低电平，蜂鸣器停 */
+    }
+}
+
+/* ================================ 按键 ================================ */
+
+/**
+  * @brief  初始化 K1(PA0)、K2(PC13) 为下拉输入
+  */
+static void keys_init(void)
+{
+    RCC->APB2ENR |= (RCC_APB2ENR_IOPAEN | RCC_APB2ENR_IOPCEN);
+
+    gpio_config_input_pulldown(GPIOA, KEY1_PIN);
+    gpio_config_input_pulldown(GPIOC, KEY2_PIN);
+
+    g_key1_prev  = 0U;
+    g_key1_count = KEY_DEBOUNCE_TICKS;
+    g_key2_prev  = 0U;
+    g_key2_count = KEY_DEBOUNCE_TICKS;
+}
+
+/**
+  * @brief  读取 K1：PA0 为高表示按下
+  */
+static uint8_t key1_is_pressed(void)
+{
+    return ((GPIOA->IDR & KEY1_MASK) != 0UL) ? 1U : 0U;
+}
+
+/**
+  * @brief  读取 K2：PC13 为高表示按下
+  */
+static uint8_t key2_is_pressed(void)
+{
+    return ((GPIOC->IDR & KEY2_MASK) != 0UL) ? 1U : 0U;
+}
+
+/**
+  * @brief  按键消抖，返回“刚按下”事件
+  * @param  raw    本次原始电平
+  * @param  prev   上一次原始电平
+  * @param  count  稳定计数
+  * @retval 1 = 检测到一次新的按下，0 = 无事件
+  */
+static uint8_t key_update(uint8_t raw, uint8_t *prev, uint8_t *count)
+{
+    if (raw != *prev) {
+        *prev = raw;
+        *count = 0U;
+        return 0U;
+    }
+
+    if (*count < KEY_DEBOUNCE_TICKS) {
+        (*count)++;
+        if ((*count == KEY_DEBOUNCE_TICKS) && (raw != 0U)) {
+            return 1U;
+        }
+    }
+
+    return 0U;
+}
+
+/**
+  * @brief  扫描两个按键并执行动作，每 10ms 调用一次
+  */
+static void key_tick(void)
+{
+    if (key_update(key1_is_pressed(), &g_key1_prev, &g_key1_count) != 0U) {
+        /* K1：RGB 演示 亮/灭 切换 */
+        g_led_enabled = (g_led_enabled != 0U) ? 0U : 1U;
+        led_refresh();
+    }
+
+    if (key_update(key2_is_pressed(), &g_key2_prev, &g_key2_count) != 0U) {
+        /* K2：蜂鸣器 响/不响 切换 */
+        g_buzzer_on = (g_buzzer_on != 0U) ? 0U : 1U;
+        buzzer_set(g_buzzer_on);
+    }
+}
+
+/* ============================== 延时与显示 ============================== */
+
+/**
+  * @brief  纯毫秒延时（不扫描按键），使用 SysTick 轮询 COUNTFLAG
+  */
+static void delay_ms_raw(uint32_t ms)
+{
+    SYSTICK->LOAD = (g_sysclk_hz / 1000UL) - 1UL;
+    SYSTICK->VAL  = 0UL;
+    SYSTICK->CTRL = SYSTICK_CTRL_CLKSOURCE | SYSTICK_CTRL_ENABLE;
+
+    while (ms > 0UL) {
+        while ((SYSTICK->CTRL & SYSTICK_CTRL_COUNTFLAG) == 0UL) {
+        }
+        ms--;
+    }
+
+    SYSTICK->CTRL = 0UL;
+}
+
+/**
+  * @brief  毫秒延时，按 10ms 分片扫描按键，保证 K1/K2 及时响应
+  */
+static void delay_ms(uint32_t ms)
+{
+    while (ms >= KEY_SCAN_MS) {
+        delay_ms_raw(KEY_SCAN_MS);
+        key_tick();
+        ms -= KEY_SCAN_MS;
+    }
+
+    if (ms > 0UL) {
+        delay_ms_raw(ms);
+        key_tick();
+    }
+}
+
+/**
+  * @brief  显示一种颜色并保持一段时间，随后直接切换下一种颜色
+  * @param  color_mask 颜色对应的灯位掩码
+  * @param  on_ms      点亮持续时间
+  * @note   K1 暂停时只记录当前颜色，不点亮；恢复时从当前颜色继续
+  */
+static void show_color(uint32_t color_mask, uint32_t on_ms)
+{
+    g_led_mask = color_mask & LED_ALL;
+    led_refresh();
+    delay_ms(on_ms);
+}
+
+/* ================================ 主函数 ============================== */
+
+int main(void)
+{
+    clock_init();
+    led_init();
+    buzzer_init();
+    keys_init();
+
+    for (;;) {
+        /* 三原色依次单独点亮 */
+        show_color(LED_R, SINGLE_ON_MS);              /* 红           */
+        show_color(LED_G, SINGLE_ON_MS);              /* 绿           */
+        show_color(LED_B, SINGLE_ON_MS);              /* 蓝           */
+
+        /* 两两融合 */
+        show_color(LED_R | LED_G, MIX_ON_MS);         /* 红 + 绿 = 黄 */
+        show_color(LED_G | LED_B, MIX_ON_MS);         /* 绿 + 蓝 = 青 */
+        show_color(LED_B | LED_R, MIX_ON_MS);         /* 蓝 + 红 = 紫 */
+
+        /* 一轮结束：三色全亮显示白色，之后直接回到红色重新开始 */
+        show_color(LED_ALL, WHITE_ON_MS);             /* 白           */
+    }
+}

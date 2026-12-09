@@ -423,9 +423,9 @@
           <GroupName>User</GroupName>
           <Files>
             <File>
-              <FileName>main.c</FileName>
+              <FileName>main_led.c</FileName>
               <FileType>1</FileType>
-              <FilePath>.\..\User\main.c</FilePath>
+              <FilePath>.\..\User\main_led.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -434,4 +434,3 @@
   </Targets>
 
 </Project>
-

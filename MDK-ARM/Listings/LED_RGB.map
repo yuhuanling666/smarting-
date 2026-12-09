@@ -6,16 +6,34 @@ Section Cross References
 
     startup_stm32f103.o(RESET) refers to startup_stm32f103.o(STACK) for __initial_sp
     startup_stm32f103.o(RESET) refers to startup_stm32f103.o(.text) for Reset_Handler
-    startup_stm32f103.o(.text) refers to main.o(i.SystemInit) for SystemInit
+    startup_stm32f103.o(.text) refers to main_led.o(i.SystemInit) for SystemInit
     startup_stm32f103.o(.text) refers to entry.o(.ARM.Collect$$$$00000000) for __main
-    main.o(i.clock_init) refers to main.o(.data) for g_sysclk_hz
-    main.o(i.delay_ms) refers to main.o(.data) for g_sysclk_hz
-    main.o(i.led_init) refers to main.o(i.gpio_config_output) for gpio_config_output
-    main.o(i.main) refers to main.o(i.clock_init) for clock_init
-    main.o(i.main) refers to main.o(i.led_init) for led_init
-    main.o(i.main) refers to main.o(i.show_color) for show_color
-    main.o(i.show_color) refers to main.o(i.led_set) for led_set
-    main.o(i.show_color) refers to main.o(i.delay_ms) for delay_ms
+    main_led.o(i.buzzer_init) refers to main_led.o(i.gpio_config_output) for gpio_config_output
+    main_led.o(i.buzzer_init) refers to main_led.o(.data) for g_buzzer_on
+    main_led.o(i.clock_init) refers to main_led.o(.data) for g_sysclk_hz
+    main_led.o(i.delay_ms) refers to main_led.o(i.delay_ms_raw) for delay_ms_raw
+    main_led.o(i.delay_ms) refers to main_led.o(i.key_tick) for key_tick
+    main_led.o(i.delay_ms_raw) refers to main_led.o(.data) for g_sysclk_hz
+    main_led.o(i.key_tick) refers to main_led.o(i.key1_is_pressed) for key1_is_pressed
+    main_led.o(i.key_tick) refers to main_led.o(i.key_update) for key_update
+    main_led.o(i.key_tick) refers to main_led.o(i.led_refresh) for led_refresh
+    main_led.o(i.key_tick) refers to main_led.o(i.key2_is_pressed) for key2_is_pressed
+    main_led.o(i.key_tick) refers to main_led.o(i.buzzer_set) for buzzer_set
+    main_led.o(i.key_tick) refers to main_led.o(.data) for g_key1_count
+    main_led.o(i.keys_init) refers to main_led.o(i.gpio_config_input_pulldown) for gpio_config_input_pulldown
+    main_led.o(i.keys_init) refers to main_led.o(.data) for g_key1_prev
+    main_led.o(i.led_init) refers to main_led.o(i.gpio_config_output) for gpio_config_output
+    main_led.o(i.led_init) refers to main_led.o(.data) for g_led_mask
+    main_led.o(i.led_refresh) refers to main_led.o(i.led_set) for led_set
+    main_led.o(i.led_refresh) refers to main_led.o(.data) for g_led_enabled
+    main_led.o(i.main) refers to main_led.o(i.clock_init) for clock_init
+    main_led.o(i.main) refers to main_led.o(i.led_init) for led_init
+    main_led.o(i.main) refers to main_led.o(i.buzzer_init) for buzzer_init
+    main_led.o(i.main) refers to main_led.o(i.keys_init) for keys_init
+    main_led.o(i.main) refers to main_led.o(i.show_color) for show_color
+    main_led.o(i.show_color) refers to main_led.o(i.led_refresh) for led_refresh
+    main_led.o(i.show_color) refers to main_led.o(i.delay_ms) for delay_ms
+    main_led.o(i.show_color) refers to main_led.o(.data) for g_led_mask
     entry.o(.ARM.Collect$$$$00000000) refers (Special) to entry10a.o(.ARM.Collect$$$$0000000D) for __rt_final_cpp
     entry.o(.ARM.Collect$$$$00000000) refers (Special) to entry11a.o(.ARM.Collect$$$$0000000F) for __rt_final_exit
     entry.o(.ARM.Collect$$$$00000000) refers (Special) to entry7b.o(.ARM.Collect$$$$00000008) for _main_clock
@@ -28,8 +46,8 @@ Section Cross References
     entry2.o(__vectab_stack_and_reset_area) refers to startup_stm32f103.o(STACK) for __initial_sp
     entry2.o(__vectab_stack_and_reset_area) refers to entry.o(.ARM.Collect$$$$00000000) for __main
     entry5.o(.ARM.Collect$$$$00000004) refers to init.o(.text) for __scatterload
-    entry9a.o(.ARM.Collect$$$$0000000B) refers to main.o(i.main) for main
-    entry9b.o(.ARM.Collect$$$$0000000C) refers to main.o(i.main) for main
+    entry9a.o(.ARM.Collect$$$$0000000B) refers to main_led.o(i.main) for main
+    entry9b.o(.ARM.Collect$$$$0000000C) refers to main_led.o(i.main) for main
     init.o(.text) refers to entry5.o(.ARM.Collect$$$$00000004) for __main_after_scatterload
 
 
@@ -49,21 +67,21 @@ Image Symbol Table
 
     Symbol Name                              Value     Ov Type        Size  Object(Section)
 
+    ../clib/microlib/init/entry.s            0x00000000   Number         0  entry9b.o ABSOLUTE
+    ../clib/microlib/init/entry.s            0x00000000   Number         0  entry11b.o ABSOLUTE
+    ../clib/microlib/init/entry.s            0x00000000   Number         0  entry10a.o ABSOLUTE
+    ../clib/microlib/init/entry.s            0x00000000   Number         0  entry11a.o ABSOLUTE
+    ../clib/microlib/init/entry.s            0x00000000   Number         0  entry2.o ABSOLUTE
     ../clib/microlib/init/entry.s            0x00000000   Number         0  entry5.o ABSOLUTE
     ../clib/microlib/init/entry.s            0x00000000   Number         0  entry.o ABSOLUTE
-    ../clib/microlib/init/entry.s            0x00000000   Number         0  entry11b.o ABSOLUTE
-    ../clib/microlib/init/entry.s            0x00000000   Number         0  entry2.o ABSOLUTE
-    ../clib/microlib/init/entry.s            0x00000000   Number         0  entry11a.o ABSOLUTE
-    ../clib/microlib/init/entry.s            0x00000000   Number         0  entry10b.o ABSOLUTE
-    ../clib/microlib/init/entry.s            0x00000000   Number         0  entry10a.o ABSOLUTE
-    ../clib/microlib/init/entry.s            0x00000000   Number         0  entry9b.o ABSOLUTE
-    ../clib/microlib/init/entry.s            0x00000000   Number         0  entry9a.o ABSOLUTE
-    ../clib/microlib/init/entry.s            0x00000000   Number         0  entry8b.o ABSOLUTE
-    ../clib/microlib/init/entry.s            0x00000000   Number         0  entry8a.o ABSOLUTE
     ../clib/microlib/init/entry.s            0x00000000   Number         0  entry7a.o ABSOLUTE
     ../clib/microlib/init/entry.s            0x00000000   Number         0  entry7b.o ABSOLUTE
+    ../clib/microlib/init/entry.s            0x00000000   Number         0  entry10b.o ABSOLUTE
+    ../clib/microlib/init/entry.s            0x00000000   Number         0  entry8a.o ABSOLUTE
+    ../clib/microlib/init/entry.s            0x00000000   Number         0  entry8b.o ABSOLUTE
+    ../clib/microlib/init/entry.s            0x00000000   Number         0  entry9a.o ABSOLUTE
     ..\Startup\startup_stm32f103.s           0x00000000   Number         0  startup_stm32f103.o ABSOLUTE
-    ..\User\main.c                           0x00000000   Number         0  main.o ABSOLUTE
+    ..\User\main_led.c                       0x00000000   Number         0  main_led.o ABSOLUTE
     dc.s                                     0x00000000   Number         0  dc.o ABSOLUTE
     handlers.s                               0x00000000   Number         0  handlers.o ABSOLUTE
     init.s                                   0x00000000   Number         0  init.o ABSOLUTE
@@ -80,33 +98,60 @@ Image Symbol Table
     __lit__00000000                          0x08000140   Data           4  entry2.o(.ARM.Collect$$$$00002712)
     .text                                    0x08000144   Section       36  startup_stm32f103.o(.text)
     .text                                    0x08000168   Section       36  init.o(.text)
-    i.SystemInit                             0x0800018c   Section        0  main.o(i.SystemInit)
+    i.SystemInit                             0x0800018c   Section        0  main_led.o(i.SystemInit)
     i.__scatterload_copy                     0x0800018e   Section       14  handlers.o(i.__scatterload_copy)
     i.__scatterload_null                     0x0800019c   Section        2  handlers.o(i.__scatterload_null)
     i.__scatterload_zeroinit                 0x0800019e   Section       14  handlers.o(i.__scatterload_zeroinit)
-    i.clock_init                             0x080001ac   Section        0  main.o(i.clock_init)
-    clock_init                               0x080001ad   Thumb Code   144  main.o(i.clock_init)
-    i.delay_ms                               0x08000258   Section        0  main.o(i.delay_ms)
-    delay_ms                                 0x08000259   Thumb Code    62  main.o(i.delay_ms)
-    i.gpio_config_output                     0x0800029c   Section        0  main.o(i.gpio_config_output)
-    gpio_config_output                       0x0800029d   Thumb Code    38  main.o(i.gpio_config_output)
-    i.led_init                               0x080002c8   Section        0  main.o(i.led_init)
-    led_init                                 0x080002c9   Thumb Code    46  main.o(i.led_init)
-    i.led_set                                0x08000300   Section        0  main.o(i.led_set)
-    led_set                                  0x08000301   Thumb Code    22  main.o(i.led_set)
-    i.main                                   0x0800031c   Section        0  main.o(i.main)
-    i.show_color                             0x0800036e   Section        0  main.o(i.show_color)
-    show_color                               0x0800036f   Thumb Code    20  main.o(i.show_color)
-    .data                                    0x20000000   Section        4  main.o(.data)
-    g_sysclk_hz                              0x20000000   Data           4  main.o(.data)
-    STACK                                    0x20000008   Section     1024  startup_stm32f103.o(STACK)
+    i.buzzer_init                            0x080001ac   Section        0  main_led.o(i.buzzer_init)
+    buzzer_init                              0x080001ad   Thumb Code    46  main_led.o(i.buzzer_init)
+    i.buzzer_set                             0x080001e8   Section        0  main_led.o(i.buzzer_set)
+    buzzer_set                               0x080001e9   Thumb Code    24  main_led.o(i.buzzer_set)
+    i.clock_init                             0x08000204   Section        0  main_led.o(i.clock_init)
+    clock_init                               0x08000205   Thumb Code   144  main_led.o(i.clock_init)
+    i.delay_ms                               0x080002b0   Section        0  main_led.o(i.delay_ms)
+    delay_ms                                 0x080002b1   Thumb Code    36  main_led.o(i.delay_ms)
+    i.delay_ms_raw                           0x080002d4   Section        0  main_led.o(i.delay_ms_raw)
+    delay_ms_raw                             0x080002d5   Thumb Code    62  main_led.o(i.delay_ms_raw)
+    i.gpio_config_input_pulldown             0x08000318   Section        0  main_led.o(i.gpio_config_input_pulldown)
+    gpio_config_input_pulldown               0x08000319   Thumb Code    46  main_led.o(i.gpio_config_input_pulldown)
+    i.gpio_config_output                     0x08000346   Section        0  main_led.o(i.gpio_config_output)
+    gpio_config_output                       0x08000347   Thumb Code    38  main_led.o(i.gpio_config_output)
+    i.key1_is_pressed                        0x0800036c   Section        0  main_led.o(i.key1_is_pressed)
+    key1_is_pressed                          0x0800036d   Thumb Code    10  main_led.o(i.key1_is_pressed)
+    i.key2_is_pressed                        0x0800037c   Section        0  main_led.o(i.key2_is_pressed)
+    key2_is_pressed                          0x0800037d   Thumb Code    10  main_led.o(i.key2_is_pressed)
+    i.key_tick                               0x0800038c   Section        0  main_led.o(i.key_tick)
+    key_tick                                 0x0800038d   Thumb Code    80  main_led.o(i.key_tick)
+    i.key_update                             0x080003f4   Section        0  main_led.o(i.key_update)
+    key_update                               0x080003f5   Thumb Code    44  main_led.o(i.key_update)
+    i.keys_init                              0x08000420   Section        0  main_led.o(i.keys_init)
+    keys_init                                0x08000421   Thumb Code    56  main_led.o(i.keys_init)
+    i.led_init                               0x08000474   Section        0  main_led.o(i.led_init)
+    led_init                                 0x08000475   Thumb Code    64  main_led.o(i.led_init)
+    i.led_refresh                            0x080004c0   Section        0  main_led.o(i.led_refresh)
+    led_refresh                              0x080004c1   Thumb Code    26  main_led.o(i.led_refresh)
+    i.led_set                                0x080004e4   Section        0  main_led.o(i.led_set)
+    led_set                                  0x080004e5   Thumb Code    22  main_led.o(i.led_set)
+    i.main                                   0x08000500   Section        0  main_led.o(i.main)
+    i.show_color                             0x0800055c   Section        0  main_led.o(i.show_color)
+    show_color                               0x0800055d   Thumb Code    26  main_led.o(i.show_color)
+    .data                                    0x20000000   Section       17  main_led.o(.data)
+    g_sysclk_hz                              0x20000000   Data           4  main_led.o(.data)
+    g_led_enabled                            0x20000004   Data           1  main_led.o(.data)
+    g_led_mask                               0x20000008   Data           4  main_led.o(.data)
+    g_buzzer_on                              0x2000000c   Data           1  main_led.o(.data)
+    g_key1_prev                              0x2000000d   Data           1  main_led.o(.data)
+    g_key1_count                             0x2000000e   Data           1  main_led.o(.data)
+    g_key2_prev                              0x2000000f   Data           1  main_led.o(.data)
+    g_key2_count                             0x20000010   Data           1  main_led.o(.data)
+    STACK                                    0x20000018   Section     1024  startup_stm32f103.o(STACK)
 
     Global Symbols
 
     Symbol Name                              Value     Ov Type        Size  Object(Section)
 
     BuildAttributes$$THM_ISAv4$P$D$K$B$S$PE$A:L22UL41UL21$X:L11$S22US41US21$IEEE1$IW$USESV6$~STKCKD$USESV7$~SHL$OSPACE$EBA8$MICROLIB$REQ8$PRES8$EABIv2 0x00000000   Number         0  anon$$obj.o ABSOLUTE
-    __ARM_use_no_argv                        0x00000000   Number         0  main.o ABSOLUTE
+    __ARM_use_no_argv                        0x00000000   Number         0  main_led.o ABSOLUTE
     __cpp_initialize__aeabi_                  - Undefined Weak Reference
     __cxa_finalize                            - Undefined Weak Reference
     __decompress                              - Undefined Weak Reference
@@ -196,14 +241,14 @@ Image Symbol Table
     WWDG_IRQHandler                          0x0800015f   Thumb Code     0  startup_stm32f103.o(.text)
     __scatterload                            0x08000169   Thumb Code    28  init.o(.text)
     __scatterload_rt2                        0x08000169   Thumb Code     0  init.o(.text)
-    SystemInit                               0x0800018d   Thumb Code     2  main.o(i.SystemInit)
+    SystemInit                               0x0800018d   Thumb Code     2  main_led.o(i.SystemInit)
     __scatterload_copy                       0x0800018f   Thumb Code    14  handlers.o(i.__scatterload_copy)
     __scatterload_null                       0x0800019d   Thumb Code     2  handlers.o(i.__scatterload_null)
     __scatterload_zeroinit                   0x0800019f   Thumb Code    14  handlers.o(i.__scatterload_zeroinit)
-    main                                     0x0800031d   Thumb Code    82  main.o(i.main)
-    Region$$Table$$Base                      0x08000384   Number         0  anon$$obj.o(Region$$Table)
-    Region$$Table$$Limit                     0x080003a4   Number         0  anon$$obj.o(Region$$Table)
-    __initial_sp                             0x20000408   Data           0  startup_stm32f103.o(STACK)
+    main                                     0x08000501   Thumb Code    90  main_led.o(i.main)
+    Region$$Table$$Base                      0x0800057c   Number         0  anon$$obj.o(Region$$Table)
+    Region$$Table$$Limit                     0x0800059c   Number         0  anon$$obj.o(Region$$Table)
+    __initial_sp                             0x20000418   Data           0  startup_stm32f103.o(STACK)
 
 
 
@@ -213,46 +258,56 @@ Memory Map of the image
 
   Image Entry point : 0x08000131
 
-  Load Region LR_IROM1 (Base: 0x08000000, Size: 0x000003a8, Max: 0x00080000, ABSOLUTE)
+  Load Region LR_IROM1 (Base: 0x08000000, Size: 0x000005b0, Max: 0x00080000, ABSOLUTE)
 
-    Execution Region ER_IROM1 (Base: 0x08000000, Size: 0x000003a4, Max: 0x00080000, ABSOLUTE)
+    Execution Region ER_IROM1 (Base: 0x08000000, Size: 0x0000059c, Max: 0x00080000, ABSOLUTE)
 
     Base Addr    Size         Type   Attr      Idx    E Section Name        Object
 
     0x08000000   0x00000130   Data   RO            3    RESET               startup_stm32f103.o
-    0x08000130   0x00000000   Code   RO           64  * .ARM.Collect$$$$00000000  mc_w.l(entry.o)
-    0x08000130   0x00000004   Code   RO           67    .ARM.Collect$$$$00000001  mc_w.l(entry2.o)
-    0x08000134   0x00000004   Code   RO           70    .ARM.Collect$$$$00000004  mc_w.l(entry5.o)
-    0x08000138   0x00000000   Code   RO           72    .ARM.Collect$$$$00000008  mc_w.l(entry7b.o)
-    0x08000138   0x00000000   Code   RO           74    .ARM.Collect$$$$0000000A  mc_w.l(entry8b.o)
-    0x08000138   0x00000008   Code   RO           75    .ARM.Collect$$$$0000000B  mc_w.l(entry9a.o)
-    0x08000140   0x00000000   Code   RO           77    .ARM.Collect$$$$0000000D  mc_w.l(entry10a.o)
-    0x08000140   0x00000000   Code   RO           79    .ARM.Collect$$$$0000000F  mc_w.l(entry11a.o)
-    0x08000140   0x00000004   Code   RO           68    .ARM.Collect$$$$00002712  mc_w.l(entry2.o)
+    0x08000130   0x00000000   Code   RO          114  * .ARM.Collect$$$$00000000  mc_w.l(entry.o)
+    0x08000130   0x00000004   Code   RO          117    .ARM.Collect$$$$00000001  mc_w.l(entry2.o)
+    0x08000134   0x00000004   Code   RO          120    .ARM.Collect$$$$00000004  mc_w.l(entry5.o)
+    0x08000138   0x00000000   Code   RO          122    .ARM.Collect$$$$00000008  mc_w.l(entry7b.o)
+    0x08000138   0x00000000   Code   RO          124    .ARM.Collect$$$$0000000A  mc_w.l(entry8b.o)
+    0x08000138   0x00000008   Code   RO          125    .ARM.Collect$$$$0000000B  mc_w.l(entry9a.o)
+    0x08000140   0x00000000   Code   RO          127    .ARM.Collect$$$$0000000D  mc_w.l(entry10a.o)
+    0x08000140   0x00000000   Code   RO          129    .ARM.Collect$$$$0000000F  mc_w.l(entry11a.o)
+    0x08000140   0x00000004   Code   RO          118    .ARM.Collect$$$$00002712  mc_w.l(entry2.o)
     0x08000144   0x00000024   Code   RO            4    .text               startup_stm32f103.o
-    0x08000168   0x00000024   Code   RO           81    .text               mc_w.l(init.o)
-    0x0800018c   0x00000002   Code   RO           10    i.SystemInit        main.o
-    0x0800018e   0x0000000e   Code   RO           85    i.__scatterload_copy  mc_w.l(handlers.o)
-    0x0800019c   0x00000002   Code   RO           86    i.__scatterload_null  mc_w.l(handlers.o)
-    0x0800019e   0x0000000e   Code   RO           87    i.__scatterload_zeroinit  mc_w.l(handlers.o)
-    0x080001ac   0x000000ac   Code   RO           11    i.clock_init        main.o
-    0x08000258   0x00000044   Code   RO           12    i.delay_ms          main.o
-    0x0800029c   0x0000002c   Code   RO           13    i.gpio_config_output  main.o
-    0x080002c8   0x00000038   Code   RO           14    i.led_init          main.o
-    0x08000300   0x0000001c   Code   RO           15    i.led_set           main.o
-    0x0800031c   0x00000052   Code   RO           16    i.main              main.o
-    0x0800036e   0x00000014   Code   RO           17    i.show_color        main.o
-    0x08000382   0x00000002   PAD
-    0x08000384   0x00000020   Data   RO           83    Region$$Table       anon$$obj.o
+    0x08000168   0x00000024   Code   RO          131    .text               mc_w.l(init.o)
+    0x0800018c   0x00000002   Code   RO           10    i.SystemInit        main_led.o
+    0x0800018e   0x0000000e   Code   RO          135    i.__scatterload_copy  mc_w.l(handlers.o)
+    0x0800019c   0x00000002   Code   RO          136    i.__scatterload_null  mc_w.l(handlers.o)
+    0x0800019e   0x0000000e   Code   RO          137    i.__scatterload_zeroinit  mc_w.l(handlers.o)
+    0x080001ac   0x0000003c   Code   RO           11    i.buzzer_init       main_led.o
+    0x080001e8   0x0000001c   Code   RO           12    i.buzzer_set        main_led.o
+    0x08000204   0x000000ac   Code   RO           13    i.clock_init        main_led.o
+    0x080002b0   0x00000024   Code   RO           14    i.delay_ms          main_led.o
+    0x080002d4   0x00000044   Code   RO           15    i.delay_ms_raw      main_led.o
+    0x08000318   0x0000002e   Code   RO           16    i.gpio_config_input_pulldown  main_led.o
+    0x08000346   0x00000026   Code   RO           17    i.gpio_config_output  main_led.o
+    0x0800036c   0x00000010   Code   RO           18    i.key1_is_pressed   main_led.o
+    0x0800037c   0x00000010   Code   RO           19    i.key2_is_pressed   main_led.o
+    0x0800038c   0x00000068   Code   RO           20    i.key_tick          main_led.o
+    0x080003f4   0x0000002c   Code   RO           21    i.key_update        main_led.o
+    0x08000420   0x00000054   Code   RO           22    i.keys_init         main_led.o
+    0x08000474   0x0000004c   Code   RO           23    i.led_init          main_led.o
+    0x080004c0   0x00000024   Code   RO           24    i.led_refresh       main_led.o
+    0x080004e4   0x0000001c   Code   RO           25    i.led_set           main_led.o
+    0x08000500   0x0000005a   Code   RO           26    i.main              main_led.o
+    0x0800055a   0x00000002   PAD
+    0x0800055c   0x00000020   Code   RO           27    i.show_color        main_led.o
+    0x0800057c   0x00000020   Data   RO          133    Region$$Table       anon$$obj.o
 
 
-    Execution Region RW_IRAM1 (Base: 0x20000000, Size: 0x00000408, Max: 0x00010000, ABSOLUTE)
+    Execution Region RW_IRAM1 (Base: 0x20000000, Size: 0x00000418, Max: 0x00010000, ABSOLUTE)
 
     Base Addr    Size         Type   Attr      Idx    E Section Name        Object
 
-    0x20000000   0x00000004   Data   RW           18    .data               main.o
-    0x20000004   0x00000004   PAD
-    0x20000008   0x00000400   Zero   RW            1    STACK               startup_stm32f103.o
+    0x20000000   0x00000011   Data   RW           28    .data               main_led.o
+    0x20000011   0x00000007   PAD
+    0x20000018   0x00000400   Zero   RW            1    STACK               startup_stm32f103.o
 
 
 ==============================================================================
@@ -262,13 +317,13 @@ Image component sizes
 
       Code (inc. data)   RO Data    RW Data    ZI Data      Debug   Object Name
 
-       472         56          0          4          0       9852   main.o
-        36          8        304          0       1024        792   startup_stm32f103.o
+       976        150          0         17          0      14888   main_led.o
+        36          8        304          0       1024        796   startup_stm32f103.o
 
     ----------------------------------------------------------------------
-       510         64        336          4       1028      10644   Object Totals
+      1014        158        336         20       1028      15684   Object Totals
          0          0         32          0          0          0   (incl. Generated)
-         2          0          0          0          4          0   (incl. Padding)
+         2          0          0          3          4          0   (incl. Padding)
 
     ----------------------------------------------------------------------
 
@@ -305,15 +360,15 @@ Image component sizes
 
       Code (inc. data)   RO Data    RW Data    ZI Data      Debug   
 
-       596         80        336          4       1028      10552   Grand Totals
-       596         80        336          4       1028      10552   ELF Image Totals
-       596         80        336          4          0          0   ROM Totals
+      1100        174        336         20       1028      15072   Grand Totals
+      1100        174        336         20       1028      15072   ELF Image Totals
+      1100        174        336         20          0          0   ROM Totals
 
 ==============================================================================
 
-    Total RO  Size (Code + RO Data)                  932 (   0.91kB)
-    Total RW  Size (RW Data + ZI Data)              1032 (   1.01kB)
-    Total ROM Size (Code + RO Data + RW Data)        936 (   0.91kB)
+    Total RO  Size (Code + RO Data)                 1436 (   1.40kB)
+    Total RW  Size (RW Data + ZI Data)              1048 (   1.02kB)
+    Total ROM Size (Code + RO Data + RW Data)       1456 (   1.42kB)
 
 ==============================================================================
 
