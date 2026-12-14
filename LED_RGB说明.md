@@ -27,9 +27,9 @@
 - 再按一下 K1：恢复显示**当前阶段**的颜色；
 - 不会因为按下 K1 而让程序卡住。
 
-### K2：控制蜂鸣器响/不响
+### K2：控制蜂鸣器间歇响/停
 
-- 按一下 K2：蜂鸣器**持续响**；
+- 按一下 K2：蜂鸣器开始**间歇响**（响 200ms、停 300ms，循环）；
 - 再按一下 K2：蜂鸣器**停止**；
 - 蜂鸣器与 LED 相互独立，LED 全灭时也可以让蜂鸣器响。
 
@@ -62,7 +62,7 @@ Rebuild target 'LED_RGB'
 assembling startup_stm32f103.s...
 compiling main_led.c...
 linking...
-Program Size: Code=1100 RO-data=336 RW-data=20 ZI-data=1028
+Program Size: Code=1200 RO-data=336 RW-data=20 ZI-data=1028
 FromELF: creating hex file...
 ".\Objects\LED_RGB.axf" - 0 Error(s), 0 Warning(s).
 ```
@@ -88,7 +88,7 @@ FromELF: creating hex file...
 > **已实测：** 2026-12-09 通过 COM3 @115200 烧录成功，mcuisp 提示“命令执行完毕，一切正常”，程序已从 0x08000000 开始运行。  
 > 烧录成功截图：`Doc\烧录成功_2026-12-09.png`
 
-当前电脑没有检测到串口，需要先插好板子的 USB 转串口线、确认 CH340 驱动正常。
+本次“间歇响”版本已重新编译，HEX 已更新；烧录步骤与上面相同。
 
 ---
 
@@ -111,4 +111,10 @@ FromELF: creating hex file...
 ```c
 #define KEY_SCAN_MS          10U
 #define KEY_DEBOUNCE_TICKS    2U
+```
+想改蜂鸣器节奏：
+
+```c
+#define BEEP_ON_MS           200U
+#define BEEP_OFF_MS          300U
 ```

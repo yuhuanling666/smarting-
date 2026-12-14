@@ -19,7 +19,7 @@
   *   2. K1 控制 RGB 演示的亮/灭：
   *      按一下全灭（暂停演示），再按一下恢复当前颜色。
   *   3. K2 控制蜂鸣器：
-  *      按一下持续响，再按一下停止。
+  *      按一下开始间歇响（响 200ms、停 300ms），再按一下停止。
   *
   * 说明：
   *   - 本程序直接操作寄存器，不依赖 ST 标准外设库/CMSIS。
@@ -40,6 +40,11 @@
 
 #define KEY_SCAN_MS           10U   /* 延时期间每 10ms 扫描一次按键             */
 #define KEY_DEBOUNCE_TICKS     2U   /* 连续 2 次扫描（约 20ms）确认状态稳定     */
+
+#define BEEP_ON_MS           200U   /* K2 打开后每次响的时间，单位 ms          */
+#define BEEP_OFF_MS          300U   /* 两次响声之间的停顿时间，单位 ms         */
+#define BEEP_ON_TICKS        (BEEP_ON_MS / KEY_SCAN_MS)
+#define BEEP_OFF_TICKS       (BEEP_OFF_MS / KEY_SCAN_MS)
 
 /* ============================== 引脚定义 ============================== */
 
@@ -151,7 +156,9 @@ static uint32_t g_sysclk_hz = 8000000UL;
 
 static uint8_t  g_led_enabled = 1U;   /* 1 = RGB 演示点亮，0 = 全灭暂停        */
 static uint32_t g_led_mask = 0U;      /* 当前阶段应显示的颜色                  */
-static uint8_t  g_buzzer_on = 0U;     /* 1 = 蜂鸣器持续响，0 = 不响            */
+static uint8_t  g_buzzer_on = 0U;      /* K2 总开关：1 = 间歇响，0 = 关闭        */
+static uint8_t  g_beep_on_phase = 0U;  /* 当前相位：1 = 响，0 = 停                */
+static uint16_t g_beep_ticks = 0U;     /* 当前相位剩余的 10ms 节拍数              */
 
 static uint8_t  g_key1_prev = 0U;     /* K1 上一次原始电平                     */
 static uint8_t  g_key1_count = 0U;    /* K1 稳定计数                           */
@@ -394,9 +401,35 @@ static void key_tick(void)
     }
 
     if (key_update(key2_is_pressed(), &g_key2_prev, &g_key2_count) != 0U) {
-        /* K2：蜂鸣器 响/不响 切换 */
-        g_buzzer_on = (g_buzzer_on != 0U) ? 0U : 1U;
-        buzzer_set(g_buzzer_on);
+        if (g_buzzer_on == 0U) {
+            /* K2 打开：从“响”开始 */
+            g_buzzer_on = 1U;
+            g_beep_on_phase = 1U;
+            g_beep_ticks = BEEP_ON_TICKS;
+            buzzer_set(1U);
+        } else {
+            /* K2 关闭：立即停止 */
+            g_buzzer_on = 0U;
+            g_beep_on_phase = 0U;
+            g_beep_ticks = 0U;
+            buzzer_set(0U);
+        }
+    }
+
+    /* K2 打开时，每 10ms 推进一次“响—停”节奏 */
+    if (g_buzzer_on != 0U) {
+        if (g_beep_ticks > 0U) {
+            g_beep_ticks--;
+        }
+
+        if (g_beep_ticks == 0U) {
+            g_beep_on_phase = (g_beep_on_phase != 0U) ? 0U : 1U;
+            buzzer_set(g_beep_on_phase);
+
+            g_beep_ticks = (g_beep_on_phase != 0U)
+                         ? BEEP_ON_TICKS
+                         : BEEP_OFF_TICKS;
+        }
     }
 }
 
