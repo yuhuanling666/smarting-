@@ -20,6 +20,9 @@
   *      按一下全灭（暂停演示），再按一下恢复当前颜色。
   *   3. K2 控制蜂鸣器：
   *      按一下开始间歇响（响 200ms、停 300ms），再按一下停止。
+  *   4. USART1（PA9/PA10，经 CH340 到电脑串口，115200 8-N-1）：
+  *      每次复位启动后主动发送 Task06 三行提示；并使能 RXNE 中断，
+  *      电脑发来什么字符就原样回显什么字符。
   *
   * 说明：
   *   - 本程序直接操作寄存器，不依赖 ST 标准外设库/CMSIS。
@@ -45,6 +48,8 @@
 #define BEEP_OFF_MS          300U   /* 两次响声之间的停顿时间，单位 ms         */
 #define BEEP_ON_TICKS        (BEEP_ON_MS / KEY_SCAN_MS)
 #define BEEP_OFF_TICKS       (BEEP_OFF_MS / KEY_SCAN_MS)
+
+#define USART_BAUD           115200UL /* USART1 波特率：115200，8-N-1            */
 
 /* ============================== 引脚定义 ============================== */
 
@@ -74,9 +79,13 @@
 #define GPIOA_BASE            (APB2PERIPH_BASE + 0x0800UL)
 #define GPIOB_BASE            (APB2PERIPH_BASE + 0x0C00UL)
 #define GPIOC_BASE            (APB2PERIPH_BASE + 0x1000UL)
+#define USART1_BASE           (APB2PERIPH_BASE + 0x3800UL)
 #define RCC_BASE              (AHBPERIPH_BASE + 0x1000UL)
 #define FLASH_R_BASE          (AHBPERIPH_BASE + 0x2000UL)
 #define SYSTICK_BASE          0xE000E010UL
+
+/* NVIC 中断使能寄存器 1：USART1 中断号 37，对应 bit5 */
+#define NVIC_ISER1            (*(volatile uint32_t *)(0xE000E100UL + 0x04UL))
 
 typedef struct {
     volatile uint32_t CRL;
@@ -112,12 +121,23 @@ typedef struct {
     volatile uint32_t CALIB;
 } SysTick_Type;
 
+typedef struct {
+    volatile uint32_t SR;
+    volatile uint32_t DR;
+    volatile uint32_t BRR;
+    volatile uint32_t CR1;
+    volatile uint32_t CR2;
+    volatile uint32_t CR3;
+    volatile uint32_t GTPR;
+} USART_TypeDef;
+
 #define GPIOA                 ((GPIO_TypeDef *)GPIOA_BASE)
 #define GPIOB                 ((GPIO_TypeDef *)GPIOB_BASE)
 #define GPIOC                 ((GPIO_TypeDef *)GPIOC_BASE)
 #define RCC                   ((RCC_TypeDef *)RCC_BASE)
 #define FLASH                 ((FLASH_TypeDef *)FLASH_R_BASE)
 #define SYSTICK               ((SysTick_Type *)SYSTICK_BASE)
+#define USART1                ((USART_TypeDef *)USART1_BASE)
 
 /* RCC_CR */
 #define RCC_CR_HSEON          (1UL << 16)
@@ -140,6 +160,7 @@ typedef struct {
 #define RCC_APB2ENR_IOPAEN        (1UL << 2)
 #define RCC_APB2ENR_IOPBEN        (1UL << 3)
 #define RCC_APB2ENR_IOPCEN        (1UL << 4)
+#define RCC_APB2ENR_USART1EN      (1UL << 14)
 
 /* FLASH_ACR */
 #define FLASH_ACR_PRFTBE          (1UL << 4)
@@ -149,6 +170,19 @@ typedef struct {
 #define SYSTICK_CTRL_CLKSOURCE    (1UL << 2)
 #define SYSTICK_CTRL_ENABLE       (1UL << 0)
 #define SYSTICK_CTRL_COUNTFLAG    (1UL << 16)
+
+/* USART1 */
+#define USART_SR_PE               (1UL << 0)
+#define USART_SR_FE               (1UL << 1)
+#define USART_SR_NE               (1UL << 2)
+#define USART_SR_ORE              (1UL << 3)
+#define USART_SR_RXNE             (1UL << 5)
+#define USART_SR_TXE              (1UL << 7)
+#define USART_CR1_RE              (1UL << 2)
+#define USART_CR1_TE              (1UL << 3)
+#define USART_CR1_RXNEIE          (1UL << 5)
+#define USART_CR1_UE              (1UL << 13)
+#define USART_SR_ERRORS           (USART_SR_PE | USART_SR_FE | USART_SR_NE | USART_SR_ORE)
 
 /* ============================== 全局变量 ============================== */
 
@@ -433,6 +467,79 @@ static void key_tick(void)
     }
 }
 
+/* ================================ 串口 ================================ */
+
+/* 与参考图一致的三行启动提示 */
+static const char g_usart_banner[] =
+    "Task06 USART1 RXNE interrupt echo\r\n"
+    "Baud 115200 8-N-1, type a char, MCU echoes it back.\r\n"
+    "KEY1 toggles LED, KEY2 toggles BEEP (task6 kept).\r\n";
+
+/**
+  * @brief  通过 USART1 发送一个字节（轮询等待 TXE）
+  */
+static void usart1_send_byte(uint8_t data)
+{
+    while ((USART1->SR & USART_SR_TXE) == 0UL) {
+    }
+    USART1->DR = data;
+}
+
+/**
+  * @brief  发送以 '\0' 结尾的字符串
+  */
+static void usart1_send_string(const char *text)
+{
+    while (*text != '\0') {
+        usart1_send_byte((uint8_t)*text);
+        text++;
+    }
+}
+
+/**
+  * @brief  初始化 USART1：PA9=TX、PA10=RX，115200 8-N-1
+  * @note   USART1 的时钟来自 APB2；HSE 起振失败时回退到 8MHz 也能正确算出 BRR
+  */
+static void usart1_init(void)
+{
+    RCC->APB2ENR |= (RCC_APB2ENR_IOPAEN | RCC_APB2ENR_USART1EN);
+
+    /* PA9：复用推挽输出 50MHz；PA10：浮空输入 */
+    GPIOA->CRH = (GPIOA->CRH & ~((0xFUL << 4) | (0xFUL << 8)))
+               | (0xBUL << 4) | (0x4UL << 8);
+
+    USART1->CR1 = 0UL;
+    USART1->CR2 = 0UL;
+    USART1->CR3 = 0UL;
+    USART1->BRR = (g_sysclk_hz + (USART_BAUD / 2UL)) / USART_BAUD;
+
+    /* 先打开发送/接收和 USART，复位提示发完后再打开 RXNE 中断 */
+    USART1->CR1 = (USART_CR1_UE | USART_CR1_TE | USART_CR1_RE);
+
+    /* 使能 USART1 中断（IRQ37，位于 NVIC ISER1 的 bit5） */
+    NVIC_ISER1 |= (1UL << (37UL - 32UL));
+
+    usart1_send_string(g_usart_banner);
+    USART1->CR1 |= USART_CR1_RXNEIE;
+}
+
+/**
+  * @brief  USART1 接收中断：收到一个字节就原样回显
+  */
+void USART1_IRQHandler(void)
+{
+    uint32_t sr = USART1->SR;
+
+    if ((sr & USART_SR_RXNE) != 0UL) {
+        uint8_t data = (uint8_t)(USART1->DR & 0xFFUL);
+        usart1_send_byte(data);
+    } else if ((sr & USART_SR_ERRORS) != 0UL) {
+        /* 先读 SR 再读 DR，清除 ORE/NE/FE/PE 标志 */
+        (void)USART1->SR;
+        (void)USART1->DR;
+    }
+}
+
 /* ============================== 延时与显示 ============================== */
 
 /**
@@ -491,6 +598,7 @@ int main(void)
     led_init();
     buzzer_init();
     keys_init();
+    usart1_init();
 
     for (;;) {
         /* 三原色依次单独点亮 */

@@ -35,6 +35,25 @@
 
 上电默认状态：**LED 演示运行，蜂鸣器关闭**。
 
+### USART1 串口回显（Task06）
+
+- 上电或按 RESET 后，固件会通过 USART1 主动发送三行启动提示（与参考图一致）：
+
+  ```text
+  Task06 USART1 RXNE interrupt echo
+  Baud 115200 8-N-1, type a char, MCU echoes it back.
+  KEY1 toggles LED, KEY2 toggles BEEP (task6 kept).
+  ```
+
+- 串口参数：**115200，8 数据位，无校验，1 停止位**。
+  MCU 的 **PA9 = USART1_TX、PA10 = USART1_RX**，经板上 CH340 连到电脑（COM3）。
+- 固件已使能 **USART1 RXNE 接收中断**：在调试助手的发送区键入字符并发送，
+  板子会把收到的字符原样回显到接收区。
+- **重要：** 启动提示是板子上电/复位时主动发送的。要看到这三行，
+  必须先点调试助手的 **“打开串口”**，再按板子上的 RESET（或重新上电）；
+  如果先复位、后打开串口，提示已经发送完毕，接收区会看不到，需要再按一次 RESET。
+- K1/K2 原来的 LED/蜂鸣器控制不受影响（对应 `task6 kept`）。
+
 ---
 
 ## 2. 按键与硬件
@@ -62,7 +81,7 @@ Rebuild target 'LED_RGB'
 assembling startup_stm32f103.s...
 compiling main_led.c...
 linking...
-Program Size: Code=1200 RO-data=336 RW-data=20 ZI-data=1028
+Program Size: Code=1446 RO-data=478 RW-data=20 ZI-data=1028
 FromELF: creating hex file...
 ".\Objects\LED_RGB.axf" - 0 Error(s), 0 Warning(s).
 ```
