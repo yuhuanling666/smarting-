@@ -21,15 +21,17 @@
   *   3. K2 控制蜂鸣器：
   *      按一下开始间歇响（响 200ms、停 300ms），再按一下停止。
   *   4. USART1（PA9/PA10，经 CH340 到电脑串口，115200 8-N-1）：
-  *      每次复位启动后主动发送 Task06 三行提示；并使能 RXNE 中断，
-  *      电脑发来什么字符就原样回显什么字符。
+  *      每次复位启动后主动发送 Task06 三行提示；并使能 RXNE/IDLE 中断，
+  *      连续收到一段数据后只回显最后一个字符。
+  *   5. 串口命令：每收到一个字符 '1' 切换一次 LED 亮/灭（同 K1），
+  *      每收到一个字符 '0' 切换一次蜂鸣器开/关（同 K2）。
   *
   * 说明：
   *   - 本程序直接操作寄存器，不依赖 ST 标准外设库/CMSIS。
   *   - 启动文件会调用 SystemInit()，这里提供空实现；真正的 72MHz 时钟
   *     配置在 main() 里由 clock_init() 完成。
-  *   - 延时按 10ms 分片，每片扫描一次按键，因此按键在颜色演示过程中也能
-  *     及时响应，不会被 1~1.5s 的延时卡住。
+  *   - LED 颜色变化和按键扫描由 SysTick 10ms 定时中断驱动，主循环不阻塞；
+  *     K1/K2 仍然每 10ms 扫描一次，颜色顺序和各颜色持续时间不变。
   ******************************************************************************
   */
 
@@ -41,7 +43,7 @@
 #define MIX_ON_MS           1200U   /* 两两混色点亮时间，单位 ms               */
 #define WHITE_ON_MS         1500U   /* 一轮最后的白色（三色全亮）时间，单位 ms */
 
-#define KEY_SCAN_MS           10U   /* 延时期间每 10ms 扫描一次按键             */
+#define KEY_SCAN_MS           10U   /* SysTick 10ms 节拍：按键扫描/LED 计时     */
 #define KEY_DEBOUNCE_TICKS     2U   /* 连续 2 次扫描（约 20ms）确认状态稳定     */
 
 #define BEEP_ON_MS           200U   /* K2 打开后每次响的时间，单位 ms          */
@@ -168,6 +170,7 @@ typedef struct {
 
 /* SysTick */
 #define SYSTICK_CTRL_CLKSOURCE    (1UL << 2)
+#define SYSTICK_CTRL_TICKINT      (1UL << 1)
 #define SYSTICK_CTRL_ENABLE       (1UL << 0)
 #define SYSTICK_CTRL_COUNTFLAG    (1UL << 16)
 
@@ -176,10 +179,12 @@ typedef struct {
 #define USART_SR_FE               (1UL << 1)
 #define USART_SR_NE               (1UL << 2)
 #define USART_SR_ORE              (1UL << 3)
+#define USART_SR_IDLE             (1UL << 4)
 #define USART_SR_RXNE             (1UL << 5)
 #define USART_SR_TXE              (1UL << 7)
 #define USART_CR1_RE              (1UL << 2)
 #define USART_CR1_TE              (1UL << 3)
+#define USART_CR1_IDLEIE          (1UL << 4)
 #define USART_CR1_RXNEIE          (1UL << 5)
 #define USART_CR1_UE              (1UL << 13)
 #define USART_SR_ERRORS           (USART_SR_PE | USART_SR_FE | USART_SR_NE | USART_SR_ORE)
@@ -188,8 +193,10 @@ typedef struct {
 
 static uint32_t g_sysclk_hz = 8000000UL;
 
-static uint8_t  g_led_enabled = 1U;   /* 1 = RGB 演示点亮，0 = 全灭暂停        */
-static uint32_t g_led_mask = 0U;      /* 当前阶段应显示的颜色                  */
+static volatile uint8_t  g_led_enabled = 1U;   /* 1 = RGB 演示点亮，0 = 全灭暂停 */
+static volatile uint32_t g_led_mask = 0U;      /* 当前阶段应显示的颜色          */
+static volatile uint8_t  g_led_seq_index = 0U; /* 当前颜色在序列中的位置        */
+static volatile uint8_t  g_led_ticks_left = 0U;/* 当前颜色剩余 10ms 节拍数      */
 static uint8_t  g_buzzer_on = 0U;      /* K2 总开关：1 = 间歇响，0 = 关闭        */
 static uint8_t  g_beep_on_phase = 0U;  /* 当前相位：1 = 响，0 = 停                */
 static uint16_t g_beep_ticks = 0U;     /* 当前相位剩余的 10ms 节拍数              */
@@ -198,6 +205,11 @@ static uint8_t  g_key1_prev = 0U;     /* K1 上一次原始电平               
 static uint8_t  g_key1_count = 0U;    /* K1 稳定计数                           */
 static uint8_t  g_key2_prev = 0U;     /* K2 上一次原始电平                     */
 static uint8_t  g_key2_count = 0U;    /* K2 稳定计数                           */
+
+static volatile uint8_t  g_usart_last_byte = 0U;  /* 连续收到的一串数据中的最后一个字节 */
+static volatile uint8_t  g_usart_have_last = 0U;  /* 1 = 还有未回显的最后一个字节 */
+static volatile uint8_t  g_usart_cmd_led = 0U;    /* 串口收到字符 '1' 的待处理切换请求 */
+static volatile uint8_t  g_usart_cmd_beep = 0U;   /* 串口收到字符 '0' 的待处理切换请求 */
 
 /* ============================== 基础功能 ============================== */
 
@@ -335,6 +347,74 @@ static void led_refresh(void)
     }
 }
 
+/**
+  * @brief  K1 或串口命令 '1'：切换 RGB 演示的亮/灭
+  */
+static void led_user_toggle(void)
+{
+    g_led_enabled = (g_led_enabled != 0U) ? 0U : 1U;
+    led_refresh();
+}
+
+#define LED_SEQ_COUNT         7U
+
+/* 与原来一致的循环顺序：红、绿、蓝、黄、青、紫、白 */
+static const uint32_t g_led_seq_masks[LED_SEQ_COUNT] =
+{
+    LED_R,
+    LED_G,
+    LED_B,
+    LED_R | LED_G,
+    LED_G | LED_B,
+    LED_B | LED_R,
+    LED_ALL
+};
+
+/* 每个阶段持续的 10ms 节拍数（1.0s=100、1.2s=120、1.5s=150） */
+static const uint8_t g_led_seq_ticks[LED_SEQ_COUNT] =
+{
+    (uint8_t)(SINGLE_ON_MS / KEY_SCAN_MS),
+    (uint8_t)(SINGLE_ON_MS / KEY_SCAN_MS),
+    (uint8_t)(SINGLE_ON_MS / KEY_SCAN_MS),
+    (uint8_t)(MIX_ON_MS / KEY_SCAN_MS),
+    (uint8_t)(MIX_ON_MS / KEY_SCAN_MS),
+    (uint8_t)(MIX_ON_MS / KEY_SCAN_MS),
+    (uint8_t)(WHITE_ON_MS / KEY_SCAN_MS)
+};
+
+/**
+  * @brief  初始化 LED 序列，从红色开始（在主循环启动 SysTick 前调用）
+  */
+static void led_sequence_init(void)
+{
+    g_led_seq_index = 0U;
+    g_led_mask = g_led_seq_masks[0];
+    g_led_ticks_left = g_led_seq_ticks[0];
+    led_refresh();
+}
+
+/**
+  * @brief  LED 序列 10ms 节拍：倒计时结束就切到下一种颜色
+  * @note   在 SysTick 中断里调用；K1 暂停显示时只更新当前颜色，不点亮
+  */
+static void led_sequence_tick(void)
+{
+    if (g_led_ticks_left > 0U) {
+        g_led_ticks_left--;
+    }
+
+    if (g_led_ticks_left == 0U) {
+        g_led_seq_index++;
+        if (g_led_seq_index >= LED_SEQ_COUNT) {
+            g_led_seq_index = 0U;
+        }
+
+        g_led_mask = g_led_seq_masks[g_led_seq_index];
+        g_led_ticks_left = g_led_seq_ticks[g_led_seq_index];
+        led_refresh();
+    }
+}
+
 /* ============================= 蜂鸣器控制 ============================= */
 
 /**
@@ -361,6 +441,26 @@ static void buzzer_set(uint8_t on)
         GPIOA->BSRR = BEEP_MASK;   /* PA8 高电平，NPN 导通，蜂鸣器响 */
     } else {
         GPIOA->BRR = BEEP_MASK;    /* PA8 低电平，蜂鸣器停 */
+    }
+}
+
+/**
+  * @brief  切换蜂鸣器间歇响/停，K2 和串口命令 '0' 共用
+  */
+static void buzzer_user_toggle(void)
+{
+    if (g_buzzer_on == 0U) {
+        /* 打开：从“响”开始 */
+        g_buzzer_on = 1U;
+        g_beep_on_phase = 1U;
+        g_beep_ticks = BEEP_ON_TICKS;
+        buzzer_set(1U);
+    } else {
+        /* 关闭：立即停止 */
+        g_buzzer_on = 0U;
+        g_beep_on_phase = 0U;
+        g_beep_ticks = 0U;
+        buzzer_set(0U);
     }
 }
 
@@ -428,26 +528,25 @@ static uint8_t key_update(uint8_t raw, uint8_t *prev, uint8_t *count)
   */
 static void key_tick(void)
 {
+    /* 串口命令：每收到一个 '1' 就切换一次 LED，'0' 切换一次蜂鸣器 */
+    if (g_usart_cmd_led != 0U) {
+        g_usart_cmd_led = 0U;
+        led_user_toggle();
+    }
+
+    if (g_usart_cmd_beep != 0U) {
+        g_usart_cmd_beep = 0U;
+        buzzer_user_toggle();
+    }
+
     if (key_update(key1_is_pressed(), &g_key1_prev, &g_key1_count) != 0U) {
         /* K1：RGB 演示 亮/灭 切换 */
-        g_led_enabled = (g_led_enabled != 0U) ? 0U : 1U;
-        led_refresh();
+        led_user_toggle();
     }
 
     if (key_update(key2_is_pressed(), &g_key2_prev, &g_key2_count) != 0U) {
-        if (g_buzzer_on == 0U) {
-            /* K2 打开：从“响”开始 */
-            g_buzzer_on = 1U;
-            g_beep_on_phase = 1U;
-            g_beep_ticks = BEEP_ON_TICKS;
-            buzzer_set(1U);
-        } else {
-            /* K2 关闭：立即停止 */
-            g_buzzer_on = 0U;
-            g_beep_on_phase = 0U;
-            g_beep_ticks = 0U;
-            buzzer_set(0U);
-        }
+        /* K2：蜂鸣器 间歇响/停 切换 */
+        buzzer_user_toggle();
     }
 
     /* K2 打开时，每 10ms 推进一次“响—停”节奏 */
@@ -465,6 +564,27 @@ static void key_tick(void)
                          : BEEP_OFF_TICKS;
         }
     }
+}
+
+/* ============================== SysTick =============================== */
+
+/**
+  * @brief  配置 SysTick 为 10ms 周期中断，作为 LED 和按键的唯一时基
+  */
+static void systick_init(void)
+{
+    SYSTICK->LOAD = (g_sysclk_hz / (1000UL / KEY_SCAN_MS)) - 1UL;
+    SYSTICK->VAL  = 0UL;
+    SYSTICK->CTRL = (SYSTICK_CTRL_CLKSOURCE | SYSTICK_CTRL_TICKINT | SYSTICK_CTRL_ENABLE);
+}
+
+/**
+  * @brief  SysTick 中断：每 10ms 扫描一次按键，并推进一次 LED 颜色计时
+  */
+void SysTick_Handler(void)
+{
+    key_tick();
+    led_sequence_tick();
 }
 
 /* ================================ 串口 ================================ */
@@ -513,81 +633,77 @@ static void usart1_init(void)
     USART1->CR3 = 0UL;
     USART1->BRR = (g_sysclk_hz + (USART_BAUD / 2UL)) / USART_BAUD;
 
-    /* 先打开发送/接收和 USART，复位提示发完后再打开 RXNE 中断 */
+    /* 先打开发送/接收和 USART，复位提示发完后再打开接收/空闲中断 */
     USART1->CR1 = (USART_CR1_UE | USART_CR1_TE | USART_CR1_RE);
 
     /* 使能 USART1 中断（IRQ37，位于 NVIC ISER1 的 bit5） */
     NVIC_ISER1 |= (1UL << (37UL - 32UL));
 
+    g_usart_last_byte = 0U;
+    g_usart_have_last = 0U;
+
     usart1_send_string(g_usart_banner);
-    USART1->CR1 |= USART_CR1_RXNEIE;
+    USART1->CR1 |= (USART_CR1_RXNEIE | USART_CR1_IDLEIE);
 }
 
 /**
-  * @brief  USART1 接收中断：收到一个字节就原样回显
+  * @brief  USART1 接收/空闲中断：一整段数据发完后，只回显最后一个字节
+  * @note   收到每个字节只更新 g_usart_last_byte，不立即回显；
+  *         检测到串口空闲（IDLE，一段连续数据结束）后，才把最后一个字节发回。
   */
 void USART1_IRQHandler(void)
 {
     uint32_t sr = USART1->SR;
+    uint8_t rx_byte = 0U;
+    uint8_t has_rx = 0U;
 
     if ((sr & USART_SR_RXNE) != 0UL) {
-        uint8_t data = (uint8_t)(USART1->DR & 0xFFUL);
-        usart1_send_byte(data);
-    } else if ((sr & USART_SR_ERRORS) != 0UL) {
+        rx_byte = (uint8_t)(USART1->DR & 0xFFUL);
+        has_rx = 1U;
+
+        /* 串口命令：'1' 切换 LED，'0' 切换蜂鸣器。
+           这里只翻转待处理标志，由 SysTick 里的 key_tick() 统一执行，
+           避免在串口中断里和按键/LED 状态机同时改同一批变量。 */
+        if (rx_byte == (uint8_t)'1') {
+            g_usart_cmd_led ^= 1U;
+        } else if (rx_byte == (uint8_t)'0') {
+            g_usart_cmd_beep ^= 1U;
+        }
+    }
+
+    if ((sr & USART_SR_IDLE) != 0UL) {
+        /* 没有新字节时，按“先读 SR 再读 DR”的顺序清除 IDLE 标志；
+           若上面已经读过 DR 且同时有 IDLE，标志也已经清掉。 */
+        if (has_rx == 0U) {
+            (void)USART1->SR;
+            (void)USART1->DR;
+        }
+
+        if (has_rx != 0U) {
+            g_usart_last_byte = rx_byte;
+            g_usart_have_last = 1U;
+        }
+
+        if (g_usart_have_last != 0U) {
+            uint8_t echo_byte = g_usart_last_byte;
+            g_usart_have_last = 0U;
+            usart1_send_byte(echo_byte);
+        }
+
+        return;
+    }
+
+    if (has_rx != 0U) {
+        g_usart_last_byte = rx_byte;
+        g_usart_have_last = 1U;
+        return;
+    }
+
+    if ((sr & USART_SR_ERRORS) != 0UL) {
         /* 先读 SR 再读 DR，清除 ORE/NE/FE/PE 标志 */
         (void)USART1->SR;
         (void)USART1->DR;
     }
-}
-
-/* ============================== 延时与显示 ============================== */
-
-/**
-  * @brief  纯毫秒延时（不扫描按键），使用 SysTick 轮询 COUNTFLAG
-  */
-static void delay_ms_raw(uint32_t ms)
-{
-    SYSTICK->LOAD = (g_sysclk_hz / 1000UL) - 1UL;
-    SYSTICK->VAL  = 0UL;
-    SYSTICK->CTRL = SYSTICK_CTRL_CLKSOURCE | SYSTICK_CTRL_ENABLE;
-
-    while (ms > 0UL) {
-        while ((SYSTICK->CTRL & SYSTICK_CTRL_COUNTFLAG) == 0UL) {
-        }
-        ms--;
-    }
-
-    SYSTICK->CTRL = 0UL;
-}
-
-/**
-  * @brief  毫秒延时，按 10ms 分片扫描按键，保证 K1/K2 及时响应
-  */
-static void delay_ms(uint32_t ms)
-{
-    while (ms >= KEY_SCAN_MS) {
-        delay_ms_raw(KEY_SCAN_MS);
-        key_tick();
-        ms -= KEY_SCAN_MS;
-    }
-
-    if (ms > 0UL) {
-        delay_ms_raw(ms);
-        key_tick();
-    }
-}
-
-/**
-  * @brief  显示一种颜色并保持一段时间，随后直接切换下一种颜色
-  * @param  color_mask 颜色对应的灯位掩码
-  * @param  on_ms      点亮持续时间
-  * @note   K1 暂停时只记录当前颜色，不点亮；恢复时从当前颜色继续
-  */
-static void show_color(uint32_t color_mask, uint32_t on_ms)
-{
-    g_led_mask = color_mask & LED_ALL;
-    led_refresh();
-    delay_ms(on_ms);
 }
 
 /* ================================ 主函数 ============================== */
@@ -600,18 +716,10 @@ int main(void)
     keys_init();
     usart1_init();
 
+    led_sequence_init();
+    systick_init();
+
     for (;;) {
-        /* 三原色依次单独点亮 */
-        show_color(LED_R, SINGLE_ON_MS);              /* 红           */
-        show_color(LED_G, SINGLE_ON_MS);              /* 绿           */
-        show_color(LED_B, SINGLE_ON_MS);              /* 蓝           */
-
-        /* 两两融合 */
-        show_color(LED_R | LED_G, MIX_ON_MS);         /* 红 + 绿 = 黄 */
-        show_color(LED_G | LED_B, MIX_ON_MS);         /* 绿 + 蓝 = 青 */
-        show_color(LED_B | LED_R, MIX_ON_MS);         /* 蓝 + 红 = 紫 */
-
-        /* 一轮结束：三色全亮显示白色，之后直接回到红色重新开始 */
-        show_color(LED_ALL, WHITE_ON_MS);             /* 白           */
+        /* LED 颜色变化和 K1/K2 扫描都在 SysTick_Handler 中断里完成 */
     }
 }
