@@ -1,48 +1,18 @@
-;******************** (C) COPYRIGHT 2011 STMicroelectronics ********************
-;* File Name          : startup_stm32f10x_hd.s
-;* Author             : MCD Application Team
-;* Version            : V3.5.0
-;* Date               : 11-March-2011
-;* Description        : STM32F10x High Density Devices vector table for MDK-ARM 
-;*                      toolchain. 
-;*                      This module performs:
-;*                      - Set the initial SP
-;*                      - Set the initial PC == Reset_Handler
-;*                      - Set the vector table entries with the exceptions ISR address
-;*                      - Configure the clock system and also configure the external 
-;*                        SRAM mounted on STM3210E-EVAL board to be used as data 
-;*                        memory (optional, to be enabled by user)
-;*                      - Branches to __main in the C library (which eventually
-;*                        calls main()).
-;*                      After Reset the CortexM3 processor is in Thread mode,
-;*                      priority is Privileged, and the Stack is set to Main.
-;* <<< Use Configuration Wizard in Context Menu >>>   
 ;*******************************************************************************
-; THE PRESENT FIRMWARE WHICH IS FOR GUIDANCE ONLY AIMS AT PROVIDING CUSTOMERS
-; WITH CODING INFORMATION REGARDING THEIR PRODUCTS IN ORDER FOR THEM TO SAVE TIME.
-; AS A RESULT, STMICROELECTRONICS SHALL NOT BE HELD LIABLE FOR ANY DIRECT,
-; INDIRECT OR CONSEQUENTIAL DAMAGES WITH RESPECT TO ANY CLAIMS ARISING FROM THE
-; CONTENT OF SUCH FIRMWARE AND/OR THE USE MADE BY CUSTOMERS OF THE CODING
-; INFORMATION CONTAINED HEREIN IN CONNECTION WITH THEIR PRODUCTS.
+;* File Name          : startup_stm32f103.s
+;* Description        : STM32F103VE vector table for MDK-ARM (ARMASM syntax).
+;*                      16 core exceptions + 60 peripheral interrupts = 76 entries.
+;*                      Every handler except Reset_Handler is weak, so the user
+;*                      can override any of them in C without editing this file.
 ;*******************************************************************************
-
-; Amount of memory (in bytes) allocated for Stack
-; Tailor this value to your application needs
-; <h> Stack Configuration
-;   <o> Stack Size (in Bytes) <0x0-0xFFFFFFFF:8>
-; </h>
 
 Stack_Size      EQU     0x00000400
 
                 AREA    STACK, NOINIT, READWRITE, ALIGN=3
 Stack_Mem       SPACE   Stack_Size
 __initial_sp
-                                                  
-; <h> Heap Configuration
-;   <o>  Heap Size (in Bytes) <0x0-0xFFFFFFFF:8>
-; </h>
 
-Heap_Size       EQU     0x00000200
+Heap_Size       EQU     0x00000000
 
                 AREA    HEAP, NOINIT, READWRITE, ALIGN=3
 __heap_base
@@ -52,277 +22,446 @@ __heap_limit
                 PRESERVE8
                 THUMB
 
-
-; Vector Table Mapped to Address 0 at Reset
+; <h> Vector Table
                 AREA    RESET, DATA, READONLY
                 EXPORT  __Vectors
                 EXPORT  __Vectors_End
                 EXPORT  __Vectors_Size
 
-__Vectors       DCD     __initial_sp               ; Top of Stack
-                DCD     Reset_Handler              ; Reset Handler
-                DCD     NMI_Handler                ; NMI Handler
-                DCD     HardFault_Handler          ; Hard Fault Handler
-                DCD     MemManage_Handler          ; MPU Fault Handler
-                DCD     BusFault_Handler           ; Bus Fault Handler
-                DCD     UsageFault_Handler         ; Usage Fault Handler
+__Vectors       DCD     __initial_sp               ; Stack top
+                DCD     Reset_Handler              ; Reset
+                DCD     NMI_Handler                ; NMI
+                DCD     HardFault_Handler          ; Hard Fault
+                DCD     MemManage_Handler          ; Memory Management Fault
+                DCD     BusFault_Handler           ; Bus Fault
+                DCD     UsageFault_Handler         ; Usage Fault
                 DCD     0                          ; Reserved
                 DCD     0                          ; Reserved
                 DCD     0                          ; Reserved
                 DCD     0                          ; Reserved
-                DCD     SVC_Handler                ; SVCall Handler
-                DCD     DebugMon_Handler           ; Debug Monitor Handler
+                DCD     SVC_Handler                ; SVCall
+                DCD     DebugMon_Handler           ; Debug Monitor
                 DCD     0                          ; Reserved
-                DCD     PendSV_Handler             ; PendSV Handler
-                DCD     SysTick_Handler            ; SysTick Handler
-
-                ; External Interrupts
-                DCD     WWDG_IRQHandler            ; Window Watchdog
-                DCD     PVD_IRQHandler             ; PVD through EXTI Line detect
-                DCD     TAMPER_IRQHandler          ; Tamper
-                DCD     RTC_IRQHandler             ; RTC
-                DCD     FLASH_IRQHandler           ; Flash
-                DCD     RCC_IRQHandler             ; RCC
-                DCD     EXTI0_IRQHandler           ; EXTI Line 0
-                DCD     EXTI1_IRQHandler           ; EXTI Line 1
-                DCD     EXTI2_IRQHandler           ; EXTI Line 2
-                DCD     EXTI3_IRQHandler           ; EXTI Line 3
-                DCD     EXTI4_IRQHandler           ; EXTI Line 4
-                DCD     DMA1_Channel1_IRQHandler   ; DMA1 Channel 1
-                DCD     DMA1_Channel2_IRQHandler   ; DMA1 Channel 2
-                DCD     DMA1_Channel3_IRQHandler   ; DMA1 Channel 3
-                DCD     DMA1_Channel4_IRQHandler   ; DMA1 Channel 4
-                DCD     DMA1_Channel5_IRQHandler   ; DMA1 Channel 5
-                DCD     DMA1_Channel6_IRQHandler   ; DMA1 Channel 6
-                DCD     DMA1_Channel7_IRQHandler   ; DMA1 Channel 7
-                DCD     ADC1_2_IRQHandler          ; ADC1 & ADC2
-                DCD     USB_HP_CAN1_TX_IRQHandler  ; USB High Priority or CAN1 TX
-                DCD     USB_LP_CAN1_RX0_IRQHandler ; USB Low  Priority or CAN1 RX0
-                DCD     CAN1_RX1_IRQHandler        ; CAN1 RX1
-                DCD     CAN1_SCE_IRQHandler        ; CAN1 SCE
-                DCD     EXTI9_5_IRQHandler         ; EXTI Line 9..5
-                DCD     TIM1_BRK_IRQHandler        ; TIM1 Break
-                DCD     TIM1_UP_IRQHandler         ; TIM1 Update
-                DCD     TIM1_TRG_COM_IRQHandler    ; TIM1 Trigger and Commutation
-                DCD     TIM1_CC_IRQHandler         ; TIM1 Capture Compare
-                DCD     TIM2_IRQHandler            ; TIM2
-                DCD     TIM3_IRQHandler            ; TIM3
-                DCD     TIM4_IRQHandler            ; TIM4
-                DCD     I2C1_EV_IRQHandler         ; I2C1 Event
-                DCD     I2C1_ER_IRQHandler         ; I2C1 Error
-                DCD     I2C2_EV_IRQHandler         ; I2C2 Event
-                DCD     I2C2_ER_IRQHandler         ; I2C2 Error
-                DCD     SPI1_IRQHandler            ; SPI1
-                DCD     SPI2_IRQHandler            ; SPI2
-                DCD     USART1_IRQHandler          ; USART1
-                DCD     USART2_IRQHandler          ; USART2
-                DCD     USART3_IRQHandler          ; USART3
-                DCD     EXTI15_10_IRQHandler       ; EXTI Line 15..10
-                DCD     RTCAlarm_IRQHandler        ; RTC Alarm through EXTI Line
-                DCD     USBWakeUp_IRQHandler       ; USB Wakeup from suspend
-                DCD     TIM8_BRK_IRQHandler        ; TIM8 Break
-                DCD     TIM8_UP_IRQHandler         ; TIM8 Update
-                DCD     TIM8_TRG_COM_IRQHandler    ; TIM8 Trigger and Commutation
-                DCD     TIM8_CC_IRQHandler         ; TIM8 Capture Compare
-                DCD     ADC3_IRQHandler            ; ADC3
-                DCD     FSMC_IRQHandler            ; FSMC
-                DCD     SDIO_IRQHandler            ; SDIO
-                DCD     TIM5_IRQHandler            ; TIM5
-                DCD     SPI3_IRQHandler            ; SPI3
-                DCD     UART4_IRQHandler           ; UART4
-                DCD     UART5_IRQHandler           ; UART5
-                DCD     TIM6_IRQHandler            ; TIM6
-                DCD     TIM7_IRQHandler            ; TIM7
-                DCD     DMA2_Channel1_IRQHandler   ; DMA2 Channel1
-                DCD     DMA2_Channel2_IRQHandler   ; DMA2 Channel2
-                DCD     DMA2_Channel3_IRQHandler   ; DMA2 Channel3
-                DCD     DMA2_Channel4_5_IRQHandler ; DMA2 Channel4 & Channel5
+                DCD     PendSV_Handler             ; PendSV
+                DCD     SysTick_Handler            ; SysTick
+                DCD     WWDG_IRQHandler            ; IRQ 0
+                DCD     PVD_IRQHandler             ; IRQ 1
+                DCD     TAMPER_IRQHandler          ; IRQ 2
+                DCD     RTC_IRQHandler             ; IRQ 3
+                DCD     FLASH_IRQHandler           ; IRQ 4
+                DCD     RCC_IRQHandler             ; IRQ 5
+                DCD     EXTI0_IRQHandler           ; IRQ 6
+                DCD     EXTI1_IRQHandler           ; IRQ 7
+                DCD     EXTI2_IRQHandler           ; IRQ 8
+                DCD     EXTI3_IRQHandler           ; IRQ 9
+                DCD     EXTI4_IRQHandler           ; IRQ 10
+                DCD     DMA1_Channel1_IRQHandler   ; IRQ 11
+                DCD     DMA1_Channel2_IRQHandler   ; IRQ 12
+                DCD     DMA1_Channel3_IRQHandler   ; IRQ 13
+                DCD     DMA1_Channel4_IRQHandler   ; IRQ 14
+                DCD     DMA1_Channel5_IRQHandler   ; IRQ 15
+                DCD     DMA1_Channel6_IRQHandler   ; IRQ 16
+                DCD     DMA1_Channel7_IRQHandler   ; IRQ 17
+                DCD     ADC1_2_IRQHandler          ; IRQ 18
+                DCD     USB_HP_CAN1_TX_IRQHandler  ; IRQ 19
+                DCD     USB_LP_CAN1_RX0_IRQHandler ; IRQ 20
+                DCD     CAN1_RX1_IRQHandler        ; IRQ 21
+                DCD     CAN1_SCE_IRQHandler        ; IRQ 22
+                DCD     EXTI9_5_IRQHandler         ; IRQ 23
+                DCD     TIM1_BRK_IRQHandler        ; IRQ 24
+                DCD     TIM1_UP_IRQHandler         ; IRQ 25
+                DCD     TIM1_TRG_COM_IRQHandler    ; IRQ 26
+                DCD     TIM1_CC_IRQHandler         ; IRQ 27
+                DCD     TIM2_IRQHandler            ; IRQ 28
+                DCD     TIM3_IRQHandler            ; IRQ 29
+                DCD     TIM4_IRQHandler            ; IRQ 30
+                DCD     I2C1_EV_IRQHandler         ; IRQ 31
+                DCD     I2C1_ER_IRQHandler         ; IRQ 32
+                DCD     I2C2_EV_IRQHandler         ; IRQ 33
+                DCD     I2C2_ER_IRQHandler         ; IRQ 34
+                DCD     SPI1_IRQHandler            ; IRQ 35
+                DCD     SPI2_IRQHandler            ; IRQ 36
+                DCD     USART1_IRQHandler          ; IRQ 37
+                DCD     USART2_IRQHandler          ; IRQ 38
+                DCD     USART3_IRQHandler          ; IRQ 39
+                DCD     EXTI15_10_IRQHandler       ; IRQ 40
+                DCD     RTCAlarm_IRQHandler        ; IRQ 41
+                DCD     USBWakeUp_IRQHandler       ; IRQ 42
+                DCD     TIM8_BRK_IRQHandler        ; IRQ 43
+                DCD     TIM8_UP_IRQHandler         ; IRQ 44
+                DCD     TIM8_TRG_COM_IRQHandler    ; IRQ 45
+                DCD     TIM8_CC_IRQHandler         ; IRQ 46
+                DCD     ADC3_IRQHandler            ; IRQ 47
+                DCD     FSMC_IRQHandler            ; IRQ 48
+                DCD     SDIO_IRQHandler            ; IRQ 49
+                DCD     TIM5_IRQHandler            ; IRQ 50
+                DCD     SPI3_IRQHandler            ; IRQ 51
+                DCD     UART4_IRQHandler           ; IRQ 52
+                DCD     UART5_IRQHandler           ; IRQ 53
+                DCD     TIM6_IRQHandler            ; IRQ 54
+                DCD     TIM7_IRQHandler            ; IRQ 55
+                DCD     DMA2_Channel1_IRQHandler   ; IRQ 56
+                DCD     DMA2_Channel2_IRQHandler   ; IRQ 57
+                DCD     DMA2_Channel3_IRQHandler   ; IRQ 58
+                DCD     DMA2_Channel4_5_IRQHandler ; IRQ 59
 __Vectors_End
 
-__Vectors_Size  EQU  __Vectors_End - __Vectors
+__Vectors_Size  EQU     __Vectors_End - __Vectors
 
                 AREA    |.text|, CODE, READONLY
-                
+
 ; Reset handler
 Reset_Handler   PROC
                 EXPORT  Reset_Handler             [WEAK]
                 IMPORT  __main
-                IMPORT  SystemInit
-                LDR     R0, =SystemInit
-                BLX     R0               
                 LDR     R0, =__main
                 BX      R0
                 ENDP
-                
-; Dummy Exception Handlers (infinite loops which can be modified)
 
+; Dummy exception / interrupt handlers (infinite loop, easy to spot in debugger)
 NMI_Handler     PROC
-                EXPORT  NMI_Handler                [WEAK]
+                EXPORT  NMI_Handler               [WEAK]
                 B       .
                 ENDP
-HardFault_Handler\
-                PROC
-                EXPORT  HardFault_Handler          [WEAK]
+
+HardFault_Handler PROC
+                EXPORT  HardFault_Handler         [WEAK]
                 B       .
                 ENDP
-MemManage_Handler\
-                PROC
-                EXPORT  MemManage_Handler          [WEAK]
+
+MemManage_Handler PROC
+                EXPORT  MemManage_Handler         [WEAK]
                 B       .
                 ENDP
-BusFault_Handler\
-                PROC
-                EXPORT  BusFault_Handler           [WEAK]
+
+BusFault_Handler PROC
+                EXPORT  BusFault_Handler          [WEAK]
                 B       .
                 ENDP
-UsageFault_Handler\
-                PROC
-                EXPORT  UsageFault_Handler         [WEAK]
+
+UsageFault_Handler PROC
+                EXPORT  UsageFault_Handler        [WEAK]
                 B       .
                 ENDP
+
 SVC_Handler     PROC
-                EXPORT  SVC_Handler                [WEAK]
+                EXPORT  SVC_Handler               [WEAK]
                 B       .
                 ENDP
-DebugMon_Handler\
-                PROC
-                EXPORT  DebugMon_Handler           [WEAK]
+
+DebugMon_Handler PROC
+                EXPORT  DebugMon_Handler          [WEAK]
                 B       .
                 ENDP
+
 PendSV_Handler  PROC
-                EXPORT  PendSV_Handler             [WEAK]
+                EXPORT  PendSV_Handler            [WEAK]
                 B       .
                 ENDP
+
 SysTick_Handler PROC
-                EXPORT  SysTick_Handler            [WEAK]
+                EXPORT  SysTick_Handler           [WEAK]
                 B       .
                 ENDP
 
-Default_Handler PROC
-
-                EXPORT  WWDG_IRQHandler            [WEAK]
-                EXPORT  PVD_IRQHandler             [WEAK]
-                EXPORT  TAMPER_IRQHandler          [WEAK]
-                EXPORT  RTC_IRQHandler             [WEAK]
-                EXPORT  FLASH_IRQHandler           [WEAK]
-                EXPORT  RCC_IRQHandler             [WEAK]
-                EXPORT  EXTI0_IRQHandler           [WEAK]
-                EXPORT  EXTI1_IRQHandler           [WEAK]
-                EXPORT  EXTI2_IRQHandler           [WEAK]
-                EXPORT  EXTI3_IRQHandler           [WEAK]
-                EXPORT  EXTI4_IRQHandler           [WEAK]
-                EXPORT  DMA1_Channel1_IRQHandler   [WEAK]
-                EXPORT  DMA1_Channel2_IRQHandler   [WEAK]
-                EXPORT  DMA1_Channel3_IRQHandler   [WEAK]
-                EXPORT  DMA1_Channel4_IRQHandler   [WEAK]
-                EXPORT  DMA1_Channel5_IRQHandler   [WEAK]
-                EXPORT  DMA1_Channel6_IRQHandler   [WEAK]
-                EXPORT  DMA1_Channel7_IRQHandler   [WEAK]
-                EXPORT  ADC1_2_IRQHandler          [WEAK]
-                EXPORT  USB_HP_CAN1_TX_IRQHandler  [WEAK]
-                EXPORT  USB_LP_CAN1_RX0_IRQHandler [WEAK]
-                EXPORT  CAN1_RX1_IRQHandler        [WEAK]
-                EXPORT  CAN1_SCE_IRQHandler        [WEAK]
-                EXPORT  EXTI9_5_IRQHandler         [WEAK]
-                EXPORT  TIM1_BRK_IRQHandler        [WEAK]
-                EXPORT  TIM1_UP_IRQHandler         [WEAK]
-                EXPORT  TIM1_TRG_COM_IRQHandler    [WEAK]
-                EXPORT  TIM1_CC_IRQHandler         [WEAK]
-                EXPORT  TIM2_IRQHandler            [WEAK]
-                EXPORT  TIM3_IRQHandler            [WEAK]
-                EXPORT  TIM4_IRQHandler            [WEAK]
-                EXPORT  I2C1_EV_IRQHandler         [WEAK]
-                EXPORT  I2C1_ER_IRQHandler         [WEAK]
-                EXPORT  I2C2_EV_IRQHandler         [WEAK]
-                EXPORT  I2C2_ER_IRQHandler         [WEAK]
-                EXPORT  SPI1_IRQHandler            [WEAK]
-                EXPORT  SPI2_IRQHandler            [WEAK]
-                EXPORT  USART1_IRQHandler          [WEAK]
-                EXPORT  USART2_IRQHandler          [WEAK]
-                EXPORT  USART3_IRQHandler          [WEAK]
-                EXPORT  EXTI15_10_IRQHandler       [WEAK]
-                EXPORT  RTCAlarm_IRQHandler        [WEAK]
-                EXPORT  USBWakeUp_IRQHandler       [WEAK]
-                EXPORT  TIM8_BRK_IRQHandler        [WEAK]
-                EXPORT  TIM8_UP_IRQHandler         [WEAK]
-                EXPORT  TIM8_TRG_COM_IRQHandler    [WEAK]
-                EXPORT  TIM8_CC_IRQHandler         [WEAK]
-                EXPORT  ADC3_IRQHandler            [WEAK]
-                EXPORT  FSMC_IRQHandler            [WEAK]
-                EXPORT  SDIO_IRQHandler            [WEAK]
-                EXPORT  TIM5_IRQHandler            [WEAK]
-                EXPORT  SPI3_IRQHandler            [WEAK]
-                EXPORT  UART4_IRQHandler           [WEAK]
-                EXPORT  UART5_IRQHandler           [WEAK]
-                EXPORT  TIM6_IRQHandler            [WEAK]
-                EXPORT  TIM7_IRQHandler            [WEAK]
-                EXPORT  DMA2_Channel1_IRQHandler   [WEAK]
-                EXPORT  DMA2_Channel2_IRQHandler   [WEAK]
-                EXPORT  DMA2_Channel3_IRQHandler   [WEAK]
-                EXPORT  DMA2_Channel4_5_IRQHandler [WEAK]
-
-WWDG_IRQHandler
-PVD_IRQHandler
-TAMPER_IRQHandler
-RTC_IRQHandler
-FLASH_IRQHandler
-RCC_IRQHandler
-EXTI0_IRQHandler
-EXTI1_IRQHandler
-EXTI2_IRQHandler
-EXTI3_IRQHandler
-EXTI4_IRQHandler
-DMA1_Channel1_IRQHandler
-DMA1_Channel2_IRQHandler
-DMA1_Channel3_IRQHandler
-DMA1_Channel4_IRQHandler
-DMA1_Channel5_IRQHandler
-DMA1_Channel6_IRQHandler
-DMA1_Channel7_IRQHandler
-ADC1_2_IRQHandler
-USB_HP_CAN1_TX_IRQHandler
-USB_LP_CAN1_RX0_IRQHandler
-CAN1_RX1_IRQHandler
-CAN1_SCE_IRQHandler
-EXTI9_5_IRQHandler
-TIM1_BRK_IRQHandler
-TIM1_UP_IRQHandler
-TIM1_TRG_COM_IRQHandler
-TIM1_CC_IRQHandler
-TIM2_IRQHandler
-TIM3_IRQHandler
-TIM4_IRQHandler
-I2C1_EV_IRQHandler
-I2C1_ER_IRQHandler
-I2C2_EV_IRQHandler
-I2C2_ER_IRQHandler
-SPI1_IRQHandler
-SPI2_IRQHandler
-USART1_IRQHandler
-USART2_IRQHandler
-USART3_IRQHandler
-EXTI15_10_IRQHandler
-RTCAlarm_IRQHandler
-USBWakeUp_IRQHandler
-TIM8_BRK_IRQHandler
-TIM8_UP_IRQHandler
-TIM8_TRG_COM_IRQHandler
-TIM8_CC_IRQHandler
-ADC3_IRQHandler
-FSMC_IRQHandler
-SDIO_IRQHandler
-TIM5_IRQHandler
-SPI3_IRQHandler
-UART4_IRQHandler
-UART5_IRQHandler
-TIM6_IRQHandler
-TIM7_IRQHandler
-DMA2_Channel1_IRQHandler
-DMA2_Channel2_IRQHandler
-DMA2_Channel3_IRQHandler
-DMA2_Channel4_5_IRQHandler
+WWDG_IRQHandler PROC
+                EXPORT  WWDG_IRQHandler           [WEAK]
                 B       .
+                ENDP
 
+PVD_IRQHandler  PROC
+                EXPORT  PVD_IRQHandler            [WEAK]
+                B       .
+                ENDP
+
+TAMPER_IRQHandler PROC
+                EXPORT  TAMPER_IRQHandler         [WEAK]
+                B       .
+                ENDP
+
+RTC_IRQHandler  PROC
+                EXPORT  RTC_IRQHandler            [WEAK]
+                B       .
+                ENDP
+
+FLASH_IRQHandler PROC
+                EXPORT  FLASH_IRQHandler          [WEAK]
+                B       .
+                ENDP
+
+RCC_IRQHandler  PROC
+                EXPORT  RCC_IRQHandler            [WEAK]
+                B       .
+                ENDP
+
+EXTI0_IRQHandler PROC
+                EXPORT  EXTI0_IRQHandler          [WEAK]
+                B       .
+                ENDP
+
+EXTI1_IRQHandler PROC
+                EXPORT  EXTI1_IRQHandler          [WEAK]
+                B       .
+                ENDP
+
+EXTI2_IRQHandler PROC
+                EXPORT  EXTI2_IRQHandler          [WEAK]
+                B       .
+                ENDP
+
+EXTI3_IRQHandler PROC
+                EXPORT  EXTI3_IRQHandler          [WEAK]
+                B       .
+                ENDP
+
+EXTI4_IRQHandler PROC
+                EXPORT  EXTI4_IRQHandler          [WEAK]
+                B       .
+                ENDP
+
+DMA1_Channel1_IRQHandler PROC
+                EXPORT  DMA1_Channel1_IRQHandler  [WEAK]
+                B       .
+                ENDP
+
+DMA1_Channel2_IRQHandler PROC
+                EXPORT  DMA1_Channel2_IRQHandler  [WEAK]
+                B       .
+                ENDP
+
+DMA1_Channel3_IRQHandler PROC
+                EXPORT  DMA1_Channel3_IRQHandler  [WEAK]
+                B       .
+                ENDP
+
+DMA1_Channel4_IRQHandler PROC
+                EXPORT  DMA1_Channel4_IRQHandler  [WEAK]
+                B       .
+                ENDP
+
+DMA1_Channel5_IRQHandler PROC
+                EXPORT  DMA1_Channel5_IRQHandler  [WEAK]
+                B       .
+                ENDP
+
+DMA1_Channel6_IRQHandler PROC
+                EXPORT  DMA1_Channel6_IRQHandler  [WEAK]
+                B       .
+                ENDP
+
+DMA1_Channel7_IRQHandler PROC
+                EXPORT  DMA1_Channel7_IRQHandler  [WEAK]
+                B       .
+                ENDP
+
+ADC1_2_IRQHandler PROC
+                EXPORT  ADC1_2_IRQHandler         [WEAK]
+                B       .
+                ENDP
+
+USB_HP_CAN1_TX_IRQHandler PROC
+                EXPORT  USB_HP_CAN1_TX_IRQHandler [WEAK]
+                B       .
+                ENDP
+
+USB_LP_CAN1_RX0_IRQHandler PROC
+                EXPORT  USB_LP_CAN1_RX0_IRQHandler [WEAK]
+                B       .
+                ENDP
+
+CAN1_RX1_IRQHandler PROC
+                EXPORT  CAN1_RX1_IRQHandler       [WEAK]
+                B       .
+                ENDP
+
+CAN1_SCE_IRQHandler PROC
+                EXPORT  CAN1_SCE_IRQHandler       [WEAK]
+                B       .
+                ENDP
+
+EXTI9_5_IRQHandler PROC
+                EXPORT  EXTI9_5_IRQHandler        [WEAK]
+                B       .
+                ENDP
+
+TIM1_BRK_IRQHandler PROC
+                EXPORT  TIM1_BRK_IRQHandler       [WEAK]
+                B       .
+                ENDP
+
+TIM1_UP_IRQHandler PROC
+                EXPORT  TIM1_UP_IRQHandler        [WEAK]
+                B       .
+                ENDP
+
+TIM1_TRG_COM_IRQHandler PROC
+                EXPORT  TIM1_TRG_COM_IRQHandler   [WEAK]
+                B       .
+                ENDP
+
+TIM1_CC_IRQHandler PROC
+                EXPORT  TIM1_CC_IRQHandler        [WEAK]
+                B       .
+                ENDP
+
+TIM2_IRQHandler PROC
+                EXPORT  TIM2_IRQHandler           [WEAK]
+                B       .
+                ENDP
+
+TIM3_IRQHandler PROC
+                EXPORT  TIM3_IRQHandler           [WEAK]
+                B       .
+                ENDP
+
+TIM4_IRQHandler PROC
+                EXPORT  TIM4_IRQHandler           [WEAK]
+                B       .
+                ENDP
+
+I2C1_EV_IRQHandler PROC
+                EXPORT  I2C1_EV_IRQHandler        [WEAK]
+                B       .
+                ENDP
+
+I2C1_ER_IRQHandler PROC
+                EXPORT  I2C1_ER_IRQHandler        [WEAK]
+                B       .
+                ENDP
+
+I2C2_EV_IRQHandler PROC
+                EXPORT  I2C2_EV_IRQHandler        [WEAK]
+                B       .
+                ENDP
+
+I2C2_ER_IRQHandler PROC
+                EXPORT  I2C2_ER_IRQHandler        [WEAK]
+                B       .
+                ENDP
+
+SPI1_IRQHandler PROC
+                EXPORT  SPI1_IRQHandler           [WEAK]
+                B       .
+                ENDP
+
+SPI2_IRQHandler PROC
+                EXPORT  SPI2_IRQHandler           [WEAK]
+                B       .
+                ENDP
+
+USART1_IRQHandler PROC
+                EXPORT  USART1_IRQHandler         [WEAK]
+                B       .
+                ENDP
+
+USART2_IRQHandler PROC
+                EXPORT  USART2_IRQHandler         [WEAK]
+                B       .
+                ENDP
+
+USART3_IRQHandler PROC
+                EXPORT  USART3_IRQHandler         [WEAK]
+                B       .
+                ENDP
+
+EXTI15_10_IRQHandler PROC
+                EXPORT  EXTI15_10_IRQHandler      [WEAK]
+                B       .
+                ENDP
+
+RTCAlarm_IRQHandler PROC
+                EXPORT  RTCAlarm_IRQHandler       [WEAK]
+                B       .
+                ENDP
+
+USBWakeUp_IRQHandler PROC
+                EXPORT  USBWakeUp_IRQHandler      [WEAK]
+                B       .
+                ENDP
+
+TIM8_BRK_IRQHandler PROC
+                EXPORT  TIM8_BRK_IRQHandler       [WEAK]
+                B       .
+                ENDP
+
+TIM8_UP_IRQHandler PROC
+                EXPORT  TIM8_UP_IRQHandler        [WEAK]
+                B       .
+                ENDP
+
+TIM8_TRG_COM_IRQHandler PROC
+                EXPORT  TIM8_TRG_COM_IRQHandler   [WEAK]
+                B       .
+                ENDP
+
+TIM8_CC_IRQHandler PROC
+                EXPORT  TIM8_CC_IRQHandler        [WEAK]
+                B       .
+                ENDP
+
+ADC3_IRQHandler PROC
+                EXPORT  ADC3_IRQHandler           [WEAK]
+                B       .
+                ENDP
+
+FSMC_IRQHandler PROC
+                EXPORT  FSMC_IRQHandler           [WEAK]
+                B       .
+                ENDP
+
+SDIO_IRQHandler PROC
+                EXPORT  SDIO_IRQHandler           [WEAK]
+                B       .
+                ENDP
+
+TIM5_IRQHandler PROC
+                EXPORT  TIM5_IRQHandler           [WEAK]
+                B       .
+                ENDP
+
+SPI3_IRQHandler PROC
+                EXPORT  SPI3_IRQHandler           [WEAK]
+                B       .
+                ENDP
+
+UART4_IRQHandler PROC
+                EXPORT  UART4_IRQHandler          [WEAK]
+                B       .
+                ENDP
+
+UART5_IRQHandler PROC
+                EXPORT  UART5_IRQHandler          [WEAK]
+                B       .
+                ENDP
+
+TIM6_IRQHandler PROC
+                EXPORT  TIM6_IRQHandler           [WEAK]
+                B       .
+                ENDP
+
+TIM7_IRQHandler PROC
+                EXPORT  TIM7_IRQHandler           [WEAK]
+                B       .
+                ENDP
+
+DMA2_Channel1_IRQHandler PROC
+                EXPORT  DMA2_Channel1_IRQHandler  [WEAK]
+                B       .
+                ENDP
+
+DMA2_Channel2_IRQHandler PROC
+                EXPORT  DMA2_Channel2_IRQHandler  [WEAK]
+                B       .
+                ENDP
+
+DMA2_Channel3_IRQHandler PROC
+                EXPORT  DMA2_Channel3_IRQHandler  [WEAK]
+                B       .
+                ENDP
+
+DMA2_Channel4_5_IRQHandler PROC
+                EXPORT  DMA2_Channel4_5_IRQHandler [WEAK]
+                B       .
                 ENDP
 
                 ALIGN
@@ -330,29 +469,26 @@ DMA2_Channel4_5_IRQHandler
 ;*******************************************************************************
 ; User Stack and Heap initialization
 ;*******************************************************************************
-                 IF      :DEF:__MICROLIB
-                
-                 EXPORT  __initial_sp
-                 EXPORT  __heap_base
-                 EXPORT  __heap_limit
-                
-                 ELSE
-                
-                 IMPORT  __use_two_region_memory
-                 EXPORT  __user_initial_stackheap
-                 
+                IF      :DEF:__MICROLIB
+
+                EXPORT  __initial_sp
+                EXPORT  __heap_base
+                EXPORT  __heap_limit
+
+                ELSE
+
+                IMPORT  __use_two_region_memory
+                EXPORT  __user_initial_stackheap
+
 __user_initial_stackheap
+                LDR     R0, =Heap_Mem
+                LDR     R1, =(Stack_Mem + Stack_Size)
+                LDR     R2, =(Heap_Mem + Heap_Size)
+                LDR     R3, =Stack_Mem
+                BX      LR
 
-                 LDR     R0, =  Heap_Mem
-                 LDR     R1, =(Stack_Mem + Stack_Size)
-                 LDR     R2, = (Heap_Mem +  Heap_Size)
-                 LDR     R3, = Stack_Mem
-                 BX      LR
+                ALIGN
 
-                 ALIGN
+                ENDIF
 
-                 ENDIF
-
-                 END
-
-;******************* (C) COPYRIGHT 2011 STMicroelectronics *****END OF FILE*****
+                END
