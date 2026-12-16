@@ -1,5 +1,9 @@
 # 野火 F103 指南者：DHT11 温湿度读取 + 串口输出
 
+> **FreeRTOS V9.0.0 版本已新增（2026-12-16）**：本文件描述的是保留不变的裸机 `main.c`。
+> 另外新增了 5 个 FreeRTOS Keil 工程，原有文件不覆盖；旧/新对照、移植要点和参考资料页码见
+> [FreeRTOS说明.md](FreeRTOS说明.md)。
+
 一个可以直接在 Keil MDK 里编译、下载、运行的完整小工程。
 程序每 2 秒读一次 DHT11，校验通过后通过 USART1 输出一行温湿度，串口参数为
 **115200、8 数据位、无校验、1 停止位**。
@@ -216,6 +220,9 @@ Guide_DHT11_Keil/
 
 ## 8. 代码要点
 
+> 本节描述的是原版裸机 `User/main.c`（例如 `delay_ms()` 通过 SysTick 轮询实现）。
+> FreeRTOS 版本的对应实现、行为差异和编译结果见 [FreeRTOS说明.md](FreeRTOS说明.md)。
+
 - **时钟**：HSE 8MHz 经 PLL ×9 得到 72MHz；如果晶振未起振会自动退回内部
   8MHz，串口波特率和延时会按实际时钟重新计算。
 - **USART1**：PA9 复用推挽输出、PA10 浮空输入；`BRR = fPCLK / baud`，
@@ -229,3 +236,33 @@ Guide_DHT11_Keil/
 - **GPIOE 时钟**：使用 PE6 前必须打开 `RCC_APB2ENR.IOPEEN`。
 - **GPIO 配置**：PE6 发送起始信号时用开漏输出拉低，之后切回输入（内部上拉）
   释放总线；外部 4.7K 上拉仍然保留。
+
+---
+
+## 9. FreeRTOS V9.0.0 版本
+
+原版代码和工程全部保留；新增工程与源码如下：
+
+| 功能 | FreeRTOS 工程 | 源码 |
+|------|---------------|------|
+| DHT11 | `MDK-ARM/FreeRTOS_DHT11.uvprojx` | `User/main_dht11_freertos.c` |
+| RGB + 按键 + 串口回显 | `MDK-ARM/FreeRTOS_LED_RGB.uvprojx` | `User/main_led_freertos.c` |
+| 两短一长 | `MDK-ARM/FreeRTOS_BEEP_LED.uvprojx` | `User/main_beep_led_freertos.c` |
+| 三短三长 | `MDK-ARM/FreeRTOS_3DUAN3CHANG.uvprojx` | `User/main_3duan3chang_freertos.c` |
+| 原版 RGB 循环 | `MDK-ARM/FreeRTOS_LED_RGB_ORIGINAL.uvprojx` | `User/main_led_original_freertos.c` |
+
+- 内核：FreeRTOS V9.0.0，Cortex-M3/RVDS 移植，`heap_4.c`，放在 `FreeRTOS/`；
+- 调度：FreeRTOS 接管 SysTick/PendSV/SVC，业务逻辑放进任务；
+- 通信：DHT11 结果用队列，串口命令用队列，串口 IDLE 回显用二值信号量，
+  DHT11 的 2s 采样用软件定时器 + 任务通知；
+- 编译结果：五个新工程在 Keil ARMCC V5.05 update 2 下均为
+  `0 Error(s), 0 Warning(s)`；
+- **串口状态输出：** 五个新版都带串口输出。DHT11 每 2s 打印温湿度；
+  `FreeRTOS_LED_RGB.hex` 有启动提示、回显和命令；BEEP/3DUAN 增加了一个
+  1s 心跳任务，输出 `running, state=idle/auto-demo/key-pattern`；
+  LED_RGB_ORIGINAL 每次切换颜色打印 `[LED_RGB] ...`；
+- 用 mcuisp 的“编程后执行”下载后，BootLoader 的跳转可能使 `SCB->VTOR`
+  仍指向 BootLoader；共享的 `freertos_bsp.c` 已显式设为 `0x08000000`。
+  五个版本的串口输出均已在开发板上验证通过；
+- 更完整的旧/新对照、参考手册页码、行为差异和注意事项见
+  [FreeRTOS说明.md](FreeRTOS说明.md)。

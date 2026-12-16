@@ -1,5 +1,9 @@
 # 原版 LED（无 K1/K2）
 
+> **FreeRTOS V9.0.0 版本：** `MDK-ARM/FreeRTOS_LED_RGB_ORIGINAL.uvprojx` /
+> `User/main_led_original_freertos.c`。原版文件保持不变；旧/新对照见
+> [FreeRTOS说明.md](FreeRTOS说明.md)。
+
 这是**加入 K1/K2 控制之前**的原始 LED 程序，已原样保留，当前 K1/K2 版本没有被覆盖。
 
 ---

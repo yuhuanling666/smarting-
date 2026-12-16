@@ -1,5 +1,8 @@
 # RGB LED 演示 + K1/K2 控制
 
+> **FreeRTOS V9.0.0 版本：** `MDK-ARM/FreeRTOS_LED_RGB.uvprojx` / `User/main_led_freertos.c`。
+> 本文件描述的原版工程保持不变；旧/新对照和移植说明见 [FreeRTOS说明.md](FreeRTOS说明.md)。
+
 **工程位置：** `E:\we\gongcheng\Demo_Code`  
 **Keil 工程：** `MDK-ARM\LED_RGB.uvprojx`  
 **源码：** `User\main_led.c`  
